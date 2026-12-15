@@ -276,9 +276,9 @@ npm run build
               <h2>What After Flows does not do.</h2>
             </div>
             <div className="not-doing-list">
-              <p><span>01</span> It does not clone a real person&apos;s voice. Voice design creates a direction preset, not an impersonation.</p>
+              <p><span>01</span> It never clones voices in secret or without consent — Voice Cloning is strictly opt-in via your own API provider and samples.</p>
               <p><span>02</span> It does not have a login page, an email list or a hidden account tier.</p>
-              <p><span>03</span> It does not upload your script to a server to make the instant voices work.</p>
+              <p><span>03</span> It does not upload your script to an After Flows middleman server — keys and requests stay local or go directly to your chosen provider.</p>
               <p><span>04</span> It does not claim to be affiliated with ElevenLabs or any other company.</p>
             </div>
             <Link className="button button-light" to="/studio">

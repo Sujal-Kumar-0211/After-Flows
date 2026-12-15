@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   ArrowUpRight,
@@ -56,6 +56,12 @@ export function StudioProjects() {
   const [loadingCloud, setLoadingCloud] = useState(false)
   const [playingCloudId, setPlayingCloudId] = useState<string | null>(null)
   const cloudAudioRef = useRef<HTMLAudioElement | null>(null)
+
+  useEffect(() => {
+    return () => {
+      cloudAudioRef.current?.pause()
+    }
+  }, [])
   const [filter, setFilter] = useState<HistoryTool | 'all'>('all')
   const [query, setQuery] = useState('')
 

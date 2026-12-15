@@ -113,6 +113,8 @@ export const PROVIDERS: Provider[] = [
       { type: 'completion', endpoints: ['/completions'] },
       { type: 'embeddings', endpoints: ['/embeddings'] },
       { type: 'images', endpoints: ['/images/generations', '/images/edits', '/images/variations'] },
+      { type: 'tts', endpoints: ['/audio/speech'], formats: ['mp3', 'opus', 'aac', 'flac', 'wav', 'pcm'] },
+      { type: 'stt', endpoints: ['/audio/transcriptions', '/audio/translations'], formats: ['json', 'text', 'srt', 'vtt'] },
       { type: 'audio', endpoints: ['/audio/speech', '/audio/transcriptions', '/audio/translations'] },
       { type: 'fine-tuning', endpoints: ['/fine_tuning/jobs'] },
     ],
@@ -161,6 +163,7 @@ export const PROVIDERS: Provider[] = [
     modelsEndpoint: '/models',
     capabilities: [
       { type: 'chat', endpoints: ['/models/{model}:generateContent', '/models/{model}:streamGenerateContent'], formats: ['streaming', 'tools', 'vision', 'grounding', 'code-execution'] },
+      { type: 'tts', endpoints: ['/models/gemini-2.5-flash-preview-tts:generateContent'], formats: ['wav', 'pcm'] },
       { type: 'embeddings', endpoints: ['/models/{model}:embedContent'] },
       { type: 'images', endpoints: ['/models/imagen:generate'] },
     ],
@@ -459,6 +462,8 @@ export const PROVIDERS: Provider[] = [
       { type: 'completion', endpoints: ['/openai/deployments/{deployment}/completions'] },
       { type: 'embeddings', endpoints: ['/openai/deployments/{deployment}/embeddings'] },
       { type: 'images', endpoints: ['/openai/deployments/{deployment}/images/generations'] },
+      { type: 'tts', endpoints: ['/cognitiveservices/v1'], formats: ['mp3', 'wav', 'ssml'] },
+      { type: 'stt', endpoints: ['/speech/recognition/conversation/cognitiveservices/v1'], formats: ['json'] },
       { type: 'audio', endpoints: ['/openai/deployments/{deployment}/audio/speech', '/openai/deployments/{deployment}/audio/transcriptions'] },
     ],
     rateLimits: { tierBased: true },
@@ -487,6 +492,9 @@ export const PROVIDERS: Provider[] = [
       { type: 'completion', endpoints: ['/completions'] },
       { type: 'embeddings', endpoints: ['/embeddings'] },
       { type: 'images', endpoints: ['/images/generations'] },
+      { type: 'tts', endpoints: ['/audio/speech'], formats: ['mp3', 'wav'] },
+      { type: 'stt', endpoints: ['/audio/transcriptions'], formats: ['text', 'json'] },
+      { type: 'voice-cloning', endpoints: ['/voices/add'] },
       { type: 'audio', endpoints: ['/audio/speech', '/audio/transcriptions'] },
     ],
     rateLimits: { tierBased: false },
@@ -687,9 +695,20 @@ export function getProvider(id: string): Provider | undefined {
   return PROVIDERS.find((p) => p.id === id);
 }
 
+export function isVoiceCapableProvider(provider: Provider): boolean {
+  return provider.capabilities.some((c) =>
+    ['tts', 'stt', 'voice-cloning', 'dubbing'].includes(c.type),
+  );
+}
+
 export function getProvidersByCategory(category: Provider['category']): Provider[] {
   if (category === 'all') return PROVIDERS;
-  return PROVIDERS.filter((p) => p.category === category || p.category === 'all');
+  if (category === 'audio' || category === 'tts' || category === 'stt') {
+    return PROVIDERS.filter((p) =>
+      p.capabilities.some((c) => c.type === 'tts' || c.type === 'stt' || c.type === 'audio' || c.type === 'voice-cloning'),
+    );
+  }
+  return PROVIDERS.filter((p) => p.category === category || p.capabilities.some((c) => c.type === category));
 }
 
 export function getProvidersForCapability(capability: Capability['type']): Provider[] {
@@ -698,10 +717,9 @@ export function getProvidersForCapability(capability: Capability['type']): Provi
 
 export const PROVIDER_CATEGORIES = [
   { id: 'all', label: 'All Providers', icon: '🌐' },
+  { id: 'audio', label: 'Voice & Speech', icon: '🎙️' },
   { id: 'chat', label: 'Chat / LLM', icon: '💬' },
-  { id: 'audio', label: 'Audio (TTS/STT)', icon: '🎙️' },
-  { id: 'images', label: 'Image Generation', icon: '🎨' },
-  { id: 'multimodal', label: 'Multimodal', icon: '🔀' },
+  { id: 'images', label: 'Images', icon: '🎨' },
 ] as const;
 
 export function getProviderLogoSvg(id: string): string {

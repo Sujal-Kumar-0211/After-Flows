@@ -8,6 +8,7 @@ const footerColumns = [
     title: 'Create',
     links: [
       { label: 'Text to speech', to: '/studio?tool=tts' },
+      { label: 'Voice cloning', to: '/studio?tool=voice-cloning' },
       { label: 'Voice design', to: '/studio?tool=voice-design' },
       { label: 'Sound effects', to: '/studio?tool=sfx' },
       { label: 'Music', to: '/studio?tool=music' },
@@ -19,6 +20,7 @@ const footerColumns = [
       { label: 'Speech to text', to: '/studio?tool=stt' },
       { label: 'Dubbing', to: '/studio?tool=dubbing' },
       { label: 'Voice library', to: '/voices' },
+      { label: 'API Keys & Settings', to: '/settings' },
       { label: 'Browser API', to: '/api' },
     ],
   },

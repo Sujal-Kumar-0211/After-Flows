@@ -16,7 +16,9 @@ export function Reveal({ children, delay = 0, className = '' }: RevealProps) {
 
     if (
       typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      (window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
+        typeof IntersectionObserver === 'undefined' ||
+        node.getBoundingClientRect().top < window.innerHeight + 60)
     ) {
       setVisible(true)
       return
@@ -29,7 +31,7 @@ export function Reveal({ children, delay = 0, className = '' }: RevealProps) {
           observer.disconnect()
         }
       },
-      { threshold: 0.12, rootMargin: '0px 0px -8% 0px' },
+      { threshold: 0.01, rootMargin: '80px 0px 80px 0px' },
     )
     observer.observe(node)
     return () => observer.disconnect()

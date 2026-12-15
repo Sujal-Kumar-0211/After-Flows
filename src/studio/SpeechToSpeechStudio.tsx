@@ -13,7 +13,7 @@ import { useHistory } from '@/hooks/useHistory'
 import { useToast } from '@/components/ToastProvider'
 import { useCustomVoices } from '@/hooks/useVoices'
 import { voices } from '@/data/voices'
-import { downloadBlob, localNoiseCleanWav, slugify } from '@/lib/audio'
+import { createSafeMediaRecorder, downloadBlob, localNoiseCleanWav, slugify } from '@/lib/audio'
 import {
   speechToSpeechElevenLabs,
   isolateAudioElevenLabs,
@@ -54,6 +54,18 @@ export function SpeechToSpeechStudio({ initialMode = 'speech-to-speech' }: { ini
   }, [initialMode])
 
   useEffect(() => {
+    return () => {
+      if (sourceUrl) URL.revokeObjectURL(sourceUrl)
+    }
+  }, [sourceUrl])
+
+  useEffect(() => {
+    return () => {
+      if (result?.url) URL.revokeObjectURL(result.url)
+    }
+  }, [result?.url])
+
+  useEffect(() => {
     if (elevenAvailable && remoteVoices.length === 0) {
       listElevenLabsVoices()
         .then((list) => setRemoteVoices(list))
@@ -66,16 +78,19 @@ export function SpeechToSpeechStudio({ initialMode = 'speech-to-speech' }: { ini
   const startRecording = useCallback(async () => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
-      const recorder = new MediaRecorder(stream, { mimeType: 'audio/webm;codecs=opus' })
+      const recorder = createSafeMediaRecorder(stream)
       const chunks: Blob[] = []
 
       recorder.ondataavailable = (e) => {
         if (e.data.size > 0) chunks.push(e.data)
       }
       recorder.onstop = () => {
-        const blob = new Blob(chunks, { type: 'audio/webm' })
+        const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' })
         setSourceAudio(blob)
-        setSourceUrl(URL.createObjectURL(blob))
+        setSourceUrl((prev) => {
+          if (prev) URL.revokeObjectURL(prev)
+          return URL.createObjectURL(blob)
+        })
         stream.getTracks().forEach((t) => t.stop())
         notify('Recording captured. Choose a target voice and transform.')
       }
@@ -100,7 +115,10 @@ export function SpeechToSpeechStudio({ initialMode = 'speech-to-speech' }: { ini
     const file = event.target.files?.[0]
     if (file) {
       setSourceAudio(file)
-      setSourceUrl(URL.createObjectURL(file))
+      setSourceUrl((prev) => {
+        if (prev) URL.revokeObjectURL(prev)
+        return URL.createObjectURL(file)
+      })
       notify('File loaded.')
     }
   }, [notify])

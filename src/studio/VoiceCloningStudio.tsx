@@ -25,6 +25,7 @@ import { AudioPlayer } from '@/components/AudioPlayer'
 import { useCustomVoices } from '@/hooks/useVoices'
 import { useToast } from '@/components/ToastProvider'
 import { voices, type CustomVoice, type Voice } from '@/data/voices'
+import { createSafeMediaRecorder, inferAudioExtension } from '@/lib/audio'
 import { defaultSpeechSettings } from '@/lib/tts'
 import { getCustomEngine } from '@/lib/custom-tts'
 import { customCloneVoice, hasCustom } from '@/lib/custom'
@@ -68,7 +69,7 @@ const CLONE_MODELS = [
 ]
 
 export function VoiceCloningStudio() {
-  const { customVoices, addCustomVoice, removeCustomVoice } = useCustomVoices()
+  const { customVoices, addCustomVoice, removeCustomVoice, renameCustomVoice } = useCustomVoices()
   const allVoices = useMemo<Voice[]>(
     () => [...customVoices, ...voices],
     [customVoices],
@@ -249,7 +250,7 @@ export function VoiceCloningStudio() {
   const startRecording = async () => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
-      const recorder = new MediaRecorder(stream, { mimeType: 'audio/webm;codecs=opus' })
+      const recorder = createSafeMediaRecorder(stream)
       const chunks: Blob[] = []
 
       recorder.ondataavailable = (e) => {
@@ -257,7 +258,7 @@ export function VoiceCloningStudio() {
       }
 
       recorder.onstop = () => {
-        const blob = new Blob(chunks, { type: 'audio/webm' })
+        const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' })
         setRecordedBlob(blob)
         stream.getTracks().forEach((t) => t.stop())
       }
@@ -551,6 +552,7 @@ export function VoiceCloningStudio() {
       }
     }
     saveClonedVoices(clonedVoices.map((v) => (v.id === cv.id ? { ...v, name: clean } : v)))
+    renameCustomVoice(cv.id, clean)
     setEditingCloneId(null)
     notify('Cloned voice updated.')
   }
@@ -1346,7 +1348,7 @@ export function VoiceCloningStudio() {
                   <button
                     type="button"
                     className="button button-dark"
-                    style={{ flex: 1, minWidth: 200 }}
+                    style={{ flex: '1 1 170px', minWidth: 0 }}
                     disabled={generatingCloneAudio || !activeTestClone?.externalId || !apiCloningReady}
                     onClick={() => void generateWithClonedEmotion()}
                   >
@@ -1375,7 +1377,7 @@ export function VoiceCloningStudio() {
                     src={cloneAudioResult.url}
                     title={`${cloneAudioResult.voiceName} · ${cloneAudioResult.emotionLabel}`}
                     subtitle={`API Model: ${cloneAudioResult.modelId}`}
-                    downloadName={`clone-${slugify(cloneAudioResult.voiceName)}-${slugify(cloneAudioResult.emotionLabel)}.${testOutputFormat.startsWith('pcm') ? 'wav' : 'mp3'}`}
+                    downloadName={`clone-${slugify(cloneAudioResult.voiceName)}-${slugify(cloneAudioResult.emotionLabel)}.${inferAudioExtension(cloneAudioResult.blob, testOutputFormat.startsWith('pcm') ? 'wav' : 'mp3')}`}
                   />
                 )}
               </div>

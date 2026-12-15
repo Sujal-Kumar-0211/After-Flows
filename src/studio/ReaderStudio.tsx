@@ -62,8 +62,17 @@ export function ReaderStudio() {
   const activeVoice = allVoices.find((v) => v.id === voiceId) ?? allVoices[0]
 
   useEffect(() => {
-    return () => stopSpeaking()
+    return () => {
+      readingRef.current = false
+      stopSpeaking()
+    }
   }, [])
+
+  useEffect(() => {
+    return () => {
+      if (cloudUrl) URL.revokeObjectURL(cloudUrl)
+    }
+  }, [cloudUrl])
 
   const readFromSentence = async (startIdx: number) => {
     stopSpeaking()

@@ -221,7 +221,7 @@
     padding: 5px 9px;
     border: 1px solid var(--line);
     border-radius: 999px;
-    font-size: 0.68rem;
+    font-size: 0.82rem;
   }
 
   .docs-sidebar-card {
@@ -289,21 +289,36 @@
   .legal-sidebar {
     position: static;
     flex-direction: row;
-    flex-wrap: wrap;
-    gap: 4px;
-    padding-bottom: 16px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 6px;
+    padding-bottom: 14px;
     border-bottom: 1px solid var(--line);
+    -webkit-overflow-scrolling: touch;
   }
 
   .legal-sidebar .docs-sidebar-label {
-    width: 100%;
+    display: none;
   }
 
-  .legal-sidebar a {
-    padding: 5px 9px;
+  .legal-sidebar a,
+  .legal-sidebar button {
+    flex: 0 0 auto;
+    width: auto;
+    min-height: 38px;
+    padding: 6px 14px;
     border: 1px solid var(--line);
     border-radius: 999px;
-    font-size: 0.68rem;
+    background: var(--white);
+    font-size: 0.82rem;
+    white-space: nowrap;
+  }
+
+  .legal-sidebar a.is-active,
+  .legal-sidebar button.is-active {
+    border-color: var(--ink);
+    background: var(--ink);
+    color: var(--white);
   }
 
   .voices-note {
@@ -312,6 +327,19 @@
   }
 
   /* Studio: off-canvas navigation */
+
+  .studio-quick-bar {
+    display: flex;
+  }
+
+  .product-grid.creative-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .product-card-main {
+    grid-row: auto;
+    grid-column: span 2;
+  }
 
   .studio-sidebar {
     z-index: 130;
@@ -394,7 +422,7 @@
 @media (max-width: 820px) {
   .announcement-inner {
     gap: 9px;
-    font-size: 0.66rem;
+    font-size: 0.82rem;
   }
 
   .announcement-badge {
@@ -571,7 +599,7 @@
   }
 
   .studio-text-action {
-    font-size: 0.65rem;
+    font-size: 0.82rem;
   }
 
   .studio-voice-grid {
@@ -615,7 +643,7 @@
 
   .announcement a::after {
     content: 'See plan';
-    font-size: 0.64rem;
+    font-size: 0.82rem;
   }
 
   .header-inner {
@@ -662,7 +690,7 @@
 
   .hero-checks {
     gap: 8px 14px;
-    font-size: 0.66rem;
+    font-size: 0.82rem;
   }
 
   .hero-art {
@@ -703,7 +731,7 @@
   }
 
   .orb-chip {
-    font-size: 0.55rem;
+    font-size: 0.74rem;
     padding: 6px 8px;
   }
 
@@ -882,7 +910,7 @@
 
   .api-code-tabs button {
     padding: 5px 7px;
-    font-size: 0.58rem;
+    font-size: 0.78rem;
   }
 
   .final-cta {
@@ -968,7 +996,7 @@
   }
 
   .docs-table {
-    font-size: 0.68rem;
+    font-size: 0.82rem;
   }
 
   .docs-table th,
@@ -982,7 +1010,7 @@
 
   .docs-code pre,
   .docs-playground-code pre {
-    font-size: 0.65rem;
+    font-size: 0.82rem;
   }
 
   .agents-feature-grid {
@@ -1029,13 +1057,23 @@
   /* Studio mobile */
 
   .studio-topbar-right .studio-exit-link {
-    font-size: 0;
+    min-height: 36px;
+    padding: 0 10px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    font-size: 0.78rem;
     margin-left: 0;
   }
 
+  .studio-settings-link {
+    min-height: 36px;
+    padding: 0 10px;
+    font-size: 0.78rem;
+  }
+
   .studio-topbar-right .studio-exit-link svg {
-    width: 16px;
-    height: 16px;
+    width: 14px;
+    height: 14px;
   }
 
   .studio-tool-header h1 {
@@ -1221,7 +1259,7 @@
   }
 
   .hero-pill {
-    font-size: 0.62rem;
+    font-size: 0.78rem;
   }
 
   .hero-actions {
@@ -1267,7 +1305,7 @@
   }
 
   .product-tab {
-    font-size: 0.66rem;
+    font-size: 0.82rem;
   }
 
   .product-tab svg {
@@ -1353,7 +1391,22 @@
   }
 
   .studio-badge {
-    font-size: 0.56rem;
+    font-size: 0.76rem;
+  }
+
+  .config-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .source-info,
+  .clone-actions,
+  .tts-voice-row {
+    flex-wrap: wrap;
+  }
+
+  .tool-tabs {
+    width: 100%;
+    flex-wrap: wrap;
   }
 
   .range-stack {

@@ -20,7 +20,7 @@ import { Waveform } from '@/components/Waveform'
 import { useSpeechRecognition } from '@/hooks/useSpeechRecognition'
 import { useHistory } from '@/hooks/useHistory'
 import { useToast } from '@/components/ToastProvider'
-import { createSrt, createVtt, downloadText, wordsToSrt, wordsToVtt } from '@/lib/audio'
+import { createSafeMediaRecorder, createSrt, createVtt, downloadText, wordsToSrt, wordsToVtt } from '@/lib/audio'
 import { estimateSpeechDuration, formatDuration } from '@/lib/tts'
 import { speechLanguages } from '@/data/studio'
 import { hasElevenLabs, transcribeElevenLabs, type TranscriptionResult } from '@/lib/elevenlabs'
@@ -84,13 +84,13 @@ export function SpeechToText() {
   const startCloudRecord = async () => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
-      const recorder = new MediaRecorder(stream, { mimeType: 'audio/webm;codecs=opus' })
+      const recorder = createSafeMediaRecorder(stream)
       const chunks: Blob[] = []
       recorder.ondataavailable = (e) => {
         if (e.data.size > 0) chunks.push(e.data)
       }
       recorder.onstop = () => {
-        const blob = new Blob(chunks, { type: 'audio/webm' })
+        const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' })
         if (audioUrl) URL.revokeObjectURL(audioUrl)
         setAudioFile(blob)
         setAudioUrl(URL.createObjectURL(blob))
@@ -512,7 +512,7 @@ export function SpeechToText() {
               type="button"
               className="button button-dark generate-button"
               onClick={() => void runCloudTranscribe()}
-              disabled={transcribing || !audioFile || (!elevenAvailable && !openAiAvailable)}
+              disabled={transcribing || !audioFile || (!elevenAvailable && !openAiAvailable && !customSttAvailable)}
             >
               {transcribing ? <span className="spinner" /> : <Cloud size={15} />}
               {transcribing ? 'Transcribing…' : 'Transcribe File'}

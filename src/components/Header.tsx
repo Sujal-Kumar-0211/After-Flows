@@ -29,6 +29,12 @@ const createLinks = [
     description: 'Natural speech, streaming & dialogue.',
   },
   {
+    to: '/studio?tool=voice-cloning',
+    icon: Sparkles,
+    label: 'Voice cloning',
+    description: 'Clone a voice from audio with emotions.',
+  },
+  {
     to: '/studio?tool=voice-design',
     icon: WandSparkles,
     label: 'Voice design & remix',
@@ -224,6 +230,9 @@ export function Header() {
             <Link className="nav-link" to="/about">
               Company
             </Link>
+            <Link className="nav-link" to="/settings">
+              Settings
+            </Link>
           </nav>
 
           <div className="header-actions">
@@ -270,6 +279,9 @@ export function Header() {
             </Link>
           ))}
           <div className="mobile-menu-secondary">
+            <Link to="/settings">
+              <KeyRound size={15} /> API Keys
+            </Link>
             <Link to="/api">
               <Code2 size={15} /> API
             </Link>
@@ -278,9 +290,6 @@ export function Header() {
             </Link>
             <Link to="/pricing">
               <Tag size={15} /> Pricing
-            </Link>
-            <Link to="/about">
-              <Sparkles size={15} /> About
             </Link>
           </div>
           <Link className="button button-dark mobile-cta" to="/studio">

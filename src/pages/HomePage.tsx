@@ -38,6 +38,7 @@ import { VoiceAvatar } from '@/components/VoiceAvatar'
 
 const tickerItems = [
   'Text to speech',
+  'Voice cloning',
   'Voice design',
   'Sound effects',
   'Music',
@@ -203,6 +204,12 @@ export function HomePage() {
             <div className="hero-actions">
               <Link className="button button-dark button-large" to="/studio">
                 Open Studio <ArrowUpRight size={17} />
+              </Link>
+              <Link className="button button-ghost button-large" to="/studio?tool=voice-cloning">
+                <span className="button-play">
+                  <Sparkles size={13} />
+                </span>
+                Voice cloning
               </Link>
               <Link className="button button-ghost button-large" to="/voices">
                 <span className="button-play">

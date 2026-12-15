@@ -135,7 +135,10 @@ export function VoiceDesign() {
   }, [elevenAvailable, remoteVoices.length])
 
   useEffect(() => {
-    return () => stopSpeaking()
+    return () => {
+      stopSpeaking()
+      previewAudioRef.current?.pause()
+    }
   }, [])
 
   const generateDesigns = async () => {
@@ -349,10 +352,10 @@ export function VoiceDesign() {
       <StudioHeader
         eyebrow="Create · Voice design"
         title="Describe the voice. Shape the feeling."
-        description="Turn a direction into a reusable voice preset. This is design, not cloning — no recordings, no impersonation, no uploaded samples."
+        description="Generate synthetic voice directions from a text description — or switch to Voice Cloning if you want to clone from an audio sample."
         badge={
           <span className="studio-badge">
-            <Lock size={12} /> No uploads
+            <Lock size={12} /> Prompt-based design
           </span>
         }
         actions={
@@ -556,8 +559,9 @@ export function VoiceDesign() {
           <div className="design-note">
             <Info size={14} />
             <span>
-              After Flows designs a direction preset from your base voice. It does not
-              clone a real person or learn from an uploaded recording.
+              Voice Design shapes a synthetic voice preset from your text description. Want
+              to clone a voice from an audio sample instead?{' '}
+              <Link to="/studio?tool=voice-cloning">Open Voice Cloning</Link>.
             </span>
           </div>
         </section>
@@ -570,7 +574,11 @@ export function VoiceDesign() {
                 Preview, then save the one that fits.
               </span>
             </div>
-            <span className="result-count">{designs.length || 0} of 3</span>
+            <span className="result-count">
+              {designMode === 'local'
+                ? `${designs.length} of 3`
+                : `${aiCandidates.length} AI preview${aiCandidates.length === 1 ? '' : 's'}`}
+            </span>
           </div>
 
           {designMode !== 'local' && aiCandidates.length > 0 ? (
@@ -727,9 +735,10 @@ export function VoiceDesign() {
       </div>
 
       <div className="studio-bottom-note">
-        <span><Lock size={13} /> Local design presets</span>
-        <span>No voice cloning</span>
-        <span>No recording upload</span>
+        <span><Lock size={13} /> Prompt-based voice design</span>
+        <span className="studio-bottom-note-link">
+          Have a voice sample? <Link to="/studio?tool=voice-cloning">Open Voice Cloning</Link>
+        </span>
         <span className="studio-bottom-note-link">
           Use a designed voice in <Link to="/studio?tool=tts">Text to speech</Link>{' '}
           <ArrowUpRight size={12} />

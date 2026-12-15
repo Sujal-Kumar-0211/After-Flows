@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   Download,
   Music2,
@@ -43,6 +43,12 @@ export function WorkflowsStudio() {
   const [quickText, setQuickText] = useState('Welcome to After Flows Creative Studio — voice, sound effects and music on one timeline.')
   const [addingQuick, setAddingQuick] = useState(false)
   const resultUrlRef = useRef<string | null>(null)
+
+  useEffect(() => {
+    return () => {
+      if (resultUrlRef.current) URL.revokeObjectURL(resultUrlRef.current)
+    }
+  }, [])
 
   const addFileTrack = (kind: MixerTrack['kind'], event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0]
@@ -207,7 +213,7 @@ export function WorkflowsStudio() {
           <input
             type="text"
             className="config-input"
-            style={{ flex: 1, minWidth: 220 }}
+            style={{ flex: '1 1 180px', minWidth: 0 }}
             value={quickText}
             onChange={(e) => setQuickText(e.target.value)}
             placeholder="Quick voiceover line…"

@@ -29,6 +29,7 @@ import {
   type DubbingTranscriptSegment,
 } from '@/lib/elevenlabs'
 import { useProviderStore } from '@/lib/provider-manager'
+import { getCustomEngine } from '@/lib/custom-tts'
 import { voices } from '@/data/voices'
 import { defaultSpeechSettings, generateNeuralAudio, isNeuralVoice, speakWithDevice } from '@/lib/tts'
 
@@ -255,11 +256,20 @@ export function DubbingStudio() {
     const entry = localScripts[langCode]
     if (!entry?.text.trim()) return
     const voice = voices.find((v) => v.id === entry.voiceId) ?? voices[0]
-    if (isNeuralVoice(voice)) {
-      const res = await generateNeuralAudio(entry.text, voice, defaultSpeechSettings)
-      setLocalScripts((prev) => ({ ...prev, [langCode]: { ...prev[langCode], audioUrl: res.url } }))
-    } else {
-      await speakWithDevice(entry.text, voice, defaultSpeechSettings)
+    try {
+      const apiEngine = getCustomEngine()
+      if (apiEngine?.available) {
+        const blob = await apiEngine.speak(entry.text, voice, defaultSpeechSettings)
+        const url = URL.createObjectURL(blob)
+        setLocalScripts((prev) => ({ ...prev, [langCode]: { ...prev[langCode], audioUrl: url } }))
+      } else if (isNeuralVoice(voice)) {
+        const res = await generateNeuralAudio(entry.text, voice, defaultSpeechSettings)
+        setLocalScripts((prev) => ({ ...prev, [langCode]: { ...prev[langCode], audioUrl: res.url } }))
+      } else {
+        await speakWithDevice(entry.text, voice, defaultSpeechSettings)
+      }
+    } catch (error) {
+      notify(error instanceof Error ? error.message : 'Preview playback failed.', 'error')
     }
   }
 
@@ -376,7 +386,7 @@ export function DubbingStudio() {
                     }}
                     aria-label="Remove file"
                   >
-                    <Upload size={14} />
+                    <Trash2 size={14} />
                   </button>
                 </div>
               </div>

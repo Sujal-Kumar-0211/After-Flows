@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowUpRight, Play, Square } from 'lucide-react'
 import { Waveform } from '@/components/Waveform'
@@ -10,6 +10,8 @@ import {
   defaultSpeechSettings,
 } from '@/lib/tts'
 import { getCustomEngine } from '@/lib/custom-tts'
+import { useProviderStore } from '@/lib/provider-manager'
+import { useSettingsStore } from '@/stores/settings'
 import { voices, getVoiceById } from '@/data/voices'
 
 const starterText =
@@ -21,14 +23,24 @@ export function TryVoiceDemo() {
   const [playing, setPlaying] = useState(false)
   const [status, setStatus] = useState('Ready when you are.')
   const audioRef = useRef<HTMLAudioElement | null>(null)
+  const audioUrlRef = useRef<string | null>(null)
   const { systemVoices, supported } = useSystemVoices()
+  const connections = useProviderStore((s) => s.connections)
+  const activeModelSelections = useProviderStore((s) => s.activeModelSelections)
+  const customApi = useSettingsStore((s) => s.customApi)
   const activeVoice = getVoiceById(voiceId) ?? voices[0]
-  const apiEngine = getCustomEngine()
+  const apiEngine = useMemo(() => {
+    void connections
+    void activeModelSelections
+    void customApi
+    return getCustomEngine()
+  }, [connections, activeModelSelections, customApi])
 
   useEffect(() => {
     return () => {
       stopSpeaking()
       audioRef.current?.pause()
+      if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current)
     }
   }, [])
 
@@ -49,7 +61,9 @@ export function TryVoiceDemo() {
       setPlaying(true)
       try {
         const blob = await apiEngine.speak(text, activeVoice, defaultSpeechSettings, { exactFidelity: true })
+        if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current)
         const url = URL.createObjectURL(blob)
+        audioUrlRef.current = url
         audioRef.current?.pause()
         const player = new Audio(url)
         audioRef.current = player
@@ -57,7 +71,10 @@ export function TryVoiceDemo() {
         player.onended = () => {
           setPlaying(false)
           setStatus('Ready when you are.')
-          URL.revokeObjectURL(url)
+        }
+        player.onerror = () => {
+          setPlaying(false)
+          setStatus('Audio playback failed.')
         }
         await player.play()
       } catch (err) {
@@ -101,13 +118,18 @@ export function TryVoiceDemo() {
             </p>
             <div className="try-meta">
               <span>
-                <span className="status-dot" /> Local engine
+                <span className="status-dot" /> {apiEngine?.available ? `${apiEngine.name} API` : 'Local engine'}
               </span>
               <span>{systemVoices.length || 0} device voices found</span>
             </div>
-            <Link className="text-link" to="/studio?tool=tts">
-              Go deeper in the studio <ArrowUpRight size={14} />
-            </Link>
+            <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
+              <Link className="text-link" to="/studio?tool=tts">
+                Go deeper in the studio <ArrowUpRight size={14} />
+              </Link>
+              <Link className="text-link" to="/studio?tool=voice-cloning">
+                Voice Cloning <ArrowUpRight size={14} />
+              </Link>
+            </div>
           </div>
 
           <div className="try-console">
@@ -147,7 +169,7 @@ export function TryVoiceDemo() {
                 className={`button button-lime ${playing ? 'is-playing' : ''}`.trim()}
                 type="button"
                 onClick={handlePlay}
-                disabled={!supported}
+                disabled={!supported && !apiEngine?.available}
               >
                 {playing ? (
                   <Square size={14} fill="currentColor" />
@@ -170,11 +192,10 @@ export function TryVoiceDemo() {
                 <Waveform bars={54} active={playing} />
               </div>
             </div>
-            {!supported && (
+            {!supported && !apiEngine?.available && (
               <p className="inline-note">
-                This browser does not expose the Web Speech API. The full
-                studio still works with the local neural engine in Chromium-based
-                browsers.
+                This browser does not expose the Web Speech API. Connect an API key in{' '}
+                <Link to="/settings">Settings</Link> or open the full studio for offline neural voices.
               </p>
             )}
           </div>

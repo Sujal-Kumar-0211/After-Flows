@@ -2,6 +2,7 @@
 // Complete rewrite with provider selection, connection testing, model management
 
 import { useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import {
   AlertCircle,
   Bell,
@@ -35,7 +36,13 @@ import { PageHero } from '@/components/PageHero'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { useToast } from '@/components/ToastProvider'
 import { useProviderStore, PROVIDER_CATEGORIES, type ProviderConnection } from '@/lib/provider-manager'
-import { getProvider as getProviderReg, PROVIDERS, getProvidersForCapability } from '@/lib/providers-registry'
+import {
+  getProvider as getProviderReg,
+  getProvidersByCategory,
+  PROVIDERS,
+  getProvidersForCapability,
+  isVoiceCapableProvider,
+} from '@/lib/providers-registry'
 import { dispatchClientWebhooks, useSettingsStore } from '@/stores/settings'
 import {
   createPronunciationDictionaryFromRules,
@@ -82,9 +89,12 @@ export function SettingsPage() {
   const elevenAvailable = useMemo(() => hasElevenLabs(), [connections])
   const [activeTab, setActiveTab] = useState<'providers' | 'models' | 'pronunciation' | 'usage' | 'workspaces' | 'webhooks'>('providers')
   const [providerSearch, setProviderSearch] = useState('')
-  const [selectedCategory, setSelectedCategory] = useState<'all' | 'chat' | 'audio' | 'images' | 'multimodal'>('all')
+  const [selectedCategory, setSelectedCategory] = useState<'all' | 'chat' | 'audio' | 'images'>('all')
   const [testingProvider, setTestingProvider] = useState<string | null>(null)
   const [fetchingModels, setFetchingModels] = useState<string | null>(null)
+  const [savingProvider, setSavingProvider] = useState<string | null>(null)
+  const [connectError, setConnectError] = useState<string | null>(null)
+  const [showAdvancedConn, setShowAdvancedConn] = useState(false)
   const [expandedProvider, setExpandedProvider] = useState<string | null>(null)
   const [newWord, setNewWord] = useState('')
   const [newPhonemes, setNewPhonemes] = useState('')
@@ -110,34 +120,66 @@ export function SettingsPage() {
   const [connectAzureResource, setConnectAzureResource] = useState('')
   const [connectCustomHeaders, setConnectCustomHeaders] = useState('')
 
-  // Filter providers
-  const filteredProviders = PROVIDERS.filter((p) => {
-    const matchesSearch = p.name.toLowerCase().includes(providerSearch.toLowerCase()) ||
-      p.description.toLowerCase().includes(providerSearch.toLowerCase())
-    const matchesCategory = selectedCategory === 'all' || p.category === selectedCategory || p.category === 'all'
-    return matchesSearch && matchesCategory
+  // Filter providers with voice-capable providers always organized clearly first
+  const categoryMatches = getProvidersByCategory(selectedCategory)
+  const filteredProviders = categoryMatches.filter((p) => {
+    const q = providerSearch.toLowerCase().trim()
+    if (!q) return true
+    return (
+      p.name.toLowerCase().includes(q) ||
+      p.description.toLowerCase().includes(q) ||
+      p.capabilities.some((c) => c.type.toLowerCase().includes(q))
+    )
   })
 
-  // Group by category
+  const VOICE_ORDER = ['elevenlabs', 'openai', 'google', 'azure', 'custom', 'local']
+  const sortVoiceFirst = (a: typeof PROVIDERS[0], b: typeof PROVIDERS[0]) => {
+    const ai = VOICE_ORDER.indexOf(a.id)
+    const bi = VOICE_ORDER.indexOf(b.id)
+    if (ai !== -1 && bi !== -1) return ai - bi
+    if (ai !== -1) return -1
+    if (bi !== -1) return 1
+    return 0
+  }
+
   const providersByCategory = filteredProviders.reduce((acc, p) => {
-    const cat = p.category === 'all' ? 'multimodal' : p.category
+    const cat = isVoiceCapableProvider(p)
+      ? 'Voice, Speech & Cloning APIs'
+      : p.category === 'images'
+        ? 'Image Generation APIs'
+        : 'Chat & Text LLM Providers (Not Voice TTS)'
     if (!acc[cat]) acc[cat] = []
     acc[cat].push(p)
     return acc
   }, {} as Record<string, typeof PROVIDERS[0][]>)
 
+  const orderedCategoryEntries = Object.entries(providersByCategory)
+    .sort(([a], [b]) => {
+      const rank = (k: string) =>
+        k.startsWith('Voice') ? 0 : k.startsWith('Chat') ? 1 : 2
+      return rank(a) - rank(b)
+    })
+    .map(([k, list]) => [k, [...list].sort(sortVoiceFirst)] as const)
+
   const handleConnect = async (providerId: string) => {
     const provider = getProviderReg(providerId)
     if (!provider) return
+    const existing = connections[providerId]
 
     setConnectingProvider(providerId)
-    setConnectApiKey('')
-    setConnectBaseUrl(provider.baseUrl)
-    setConnectAzureResource('')
-    setConnectCustomHeaders('{}')
+    setConnectError(null)
+    setConnectApiKey(existing?.apiKey || '')
+    setConnectBaseUrl(existing?.baseUrl || provider.baseUrl)
+    setConnectAzureResource(existing?.customHeaders?.['x-azure-region'] || 'eastus')
+    setConnectCustomHeaders(
+      existing?.customHeaders && Object.keys(existing.customHeaders).length > 0
+        ? JSON.stringify(existing.customHeaders, null, 2)
+        : '{}',
+    )
+    setShowAdvancedConn(providerId === 'custom')
   }
 
-  const handleSaveConnection = async (providerId: string) => {
+  const handleSaveConnection = async (providerId: string, skipVerification = false) => {
     const provider = getProviderReg(providerId)
     if (!provider || (provider.requiresApiKey && !connectApiKey.trim())) {
       notify('Please enter an API key', 'error')
@@ -152,19 +194,45 @@ export function SettingsPage() {
       return
     }
 
-    let resolvedBaseUrl = connectBaseUrl.trim() || undefined
-    if (providerId === 'azure' && connectAzureResource.trim()) {
-      resolvedBaseUrl = `https://${connectAzureResource.trim()}.openai.azure.com`
-      customHeaders['x-azure-region'] = connectAzureResource.trim()
+    let resolvedBaseUrl = connectBaseUrl.trim() || (providerId === 'azure' ? '' : undefined)
+    if (providerId === 'azure') {
+      const regionVal = connectAzureResource.trim() || 'eastus'
+      customHeaders['x-azure-region'] = regionVal
+      // Only set Azure OpenAI URL if user explicitly provided one in Base URL
+      if (!connectBaseUrl.trim()) {
+        resolvedBaseUrl = ''
+      }
     }
 
-    const result = await connectProvider(providerId, connectApiKey.trim(), resolvedBaseUrl, customHeaders)
+    if (providerId === 'custom' && !resolvedBaseUrl) {
+      notify('Enter the Custom API URL (for example https://your-server.com/v1)', 'error')
+      return
+    }
+
+    setSavingProvider(providerId)
+    setConnectError(null)
+    const result = await connectProvider(
+      providerId,
+      connectApiKey.trim(),
+      resolvedBaseUrl,
+      customHeaders,
+      { skipVerification },
+    )
+    setSavingProvider(null)
+
     if (result.success) {
-      notify(`${provider.name} connected successfully!`)
+      notify(
+        skipVerification
+          ? `${provider.name} saved directly! Ready to use in Studio.`
+          : `${provider.name} connected successfully!`,
+      )
       setConnectingProvider(null)
+      setConnectError(null)
       setExpandedProvider(providerId)
     } else {
-      notify(result.error || 'Connection failed', 'error')
+      const errMsg = result.error || 'Connection test failed'
+      setConnectError(errMsg)
+      notify(errMsg, 'error')
     }
   }
 
@@ -281,7 +349,19 @@ export function SettingsPage() {
                 <div className="legal-block">
                   <div className="block-header">
                     <h2>Connected Providers</h2>
-                    <span className="badge">{connectedProviders.length} connected</span>
+                    <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                      <span className="badge">{connectedProviders.length} connected</span>
+                      {connectedProviders.length > 0 && (
+                        <>
+                          <Link to="/studio?tool=tts" className="button button-small button-dark">
+                            <Mic size={13} /> Open TTS Studio
+                          </Link>
+                          <Link to="/studio?tool=voice-cloning" className="button button-small button-ghost">
+                            <Sparkles size={13} /> Voice Cloning
+                          </Link>
+                        </>
+                      )}
+                    </div>
                   </div>
                   <p className="block-desc">
                     Connected providers are ready to use. Click to manage models, view usage, or disconnect.
@@ -290,8 +370,8 @@ export function SettingsPage() {
                   {connectedProviders.length === 0 ? (
                     <div className="empty-state">
                       <Link2 size={32} />
-                      <h3>No providers connected</h3>
-                      <p>Add a provider from the list below to get started.</p>
+                      <h3>No providers connected yet</h3>
+                      <p>Connect ElevenLabs, OpenAI, Google Gemini, Azure, or a Custom API below for cloud voices &amp; cloning — or start free right now in Studio.</p>
                     </div>
                   ) : (
                     <div className="provider-cards connected">
@@ -488,14 +568,15 @@ export function SettingsPage() {
 
                   {/* Provider Grid */}
                   <div className="providers-grid">
-                    {Object.entries(providersByCategory).map(([category, providers]) => (
+                    {orderedCategoryEntries.map(([category, providers]) => (
                       <div key={category} className="provider-category">
-                        <h3 className="category-title">{category.toUpperCase()}</h3>
+                        <h3 className="category-title">{category}</h3>
                         <div className="provider-cards">
                           {providers.map((provider) => {
                             const conn = connections[provider.id]
                             const isConnected = conn?.isConnected || false
                             const isConnecting = connectingProvider === provider.id
+                            const isVoice = isVoiceCapableProvider(provider)
                             return (
                               <div key={provider.id} className={`provider-card ${isConnected ? 'connected' : ''} ${isConnecting ? 'connecting' : ''}`}>
                                 <div className="provider-header">
@@ -507,8 +588,34 @@ export function SettingsPage() {
                                     )}
                                   </span>
                                   <div className="provider-meta">
-                                    <strong>{provider.name}</strong>
+                                    <div className="provider-title-row">
+                                      <strong>{provider.name}</strong>
+                                      {isVoice ? (
+                                        <span className="cap-badge cap-badge-voice">Voice Ready</span>
+                                      ) : (
+                                        <span className="cap-badge">Chat LLM Only</span>
+                                      )}
+                                    </div>
                                     <span className="provider-desc">{provider.description}</span>
+                                    <div className="provider-cap-row">
+                                      {provider.capabilities
+                                        .filter((c) => ['tts', 'voice-cloning', 'stt', 'dubbing', 'chat', 'images'].includes(c.type))
+                                        .map((c) => (
+                                          <span key={c.type} className="tiny-badge">
+                                            {c.type === 'tts'
+                                              ? 'Text to Speech'
+                                              : c.type === 'voice-cloning'
+                                                ? 'Voice Cloning'
+                                                : c.type === 'stt'
+                                                  ? 'Speech to Text'
+                                                  : c.type === 'dubbing'
+                                                    ? 'Dubbing'
+                                                    : c.type === 'images'
+                                                      ? 'Images'
+                                                      : 'Chat'}
+                                          </span>
+                                        ))}
+                                    </div>
                                   </div>
                                   {isConnected && <span className="connected-badge"><CheckCircle size={14} /> Connected</span>}
                                 </div>
@@ -530,7 +637,7 @@ export function SettingsPage() {
                                         rel="noopener noreferrer"
                                         className="button button-ghost button-small"
                                       >
-                                        <ExternalLink size={12} /> Docs
+                                        <ExternalLink size={13} /> Docs
                                       </a>
                                     )}
                                   </div>
@@ -542,7 +649,7 @@ export function SettingsPage() {
                                       onClick={() => handleTestConnection(provider.id)}
                                       disabled={testingProvider === provider.id}
                                     >
-                                      {testingProvider === provider.id ? <Loader2 size={12} className="spinner" /> : <RotateCcw size={12} />} Test
+                                      {testingProvider === provider.id ? <Loader2 size={13} className="spinner" /> : <RotateCcw size={13} />} Test
                                     </button>
                                     <button
                                       type="button"
@@ -550,23 +657,27 @@ export function SettingsPage() {
                                       onClick={() => handleFetchModels(provider.id)}
                                       disabled={fetchingModels === provider.id}
                                     >
-                                      {fetchingModels === provider.id ? <Loader2 size={12} className="spinner" /> : <RotateCcw size={12} />} Refresh
+                                      {fetchingModels === provider.id ? <Loader2 size={13} className="spinner" /> : <RotateCcw size={13} />} Refresh
                                     </button>
                                     <button
                                       type="button"
                                       className="button button-small button-ghost"
                                       onClick={() => handleDisconnect(provider.id)}
                                     >
-                                      <Unplug size={12} /> Disconnect
+                                      <Unplug size={13} /> Disconnect
                                     </button>
                                   </div>
                                 )}
 
-                                {/* Connection Form */}
+                                {/* Beginner-friendly Connection Form */}
                                 {isConnecting && (
                                   <div className="connection-form">
                                     <h4>Connect {provider.name}</h4>
-                                    {provider.id !== 'local' && (
+                                    {provider.id === 'local' ? (
+                                      <p className="field-help">
+                                        Enables free offline Neural WAV (Kokoro) &amp; device speech synthesis with zero API key.
+                                      </p>
+                                    ) : (
                                       <div className="form-field">
                                         <label htmlFor={`key-${provider.id}`}>
                                           API Key{!provider.requiresApiKey ? ' (optional)' : ''}
@@ -576,67 +687,116 @@ export function SettingsPage() {
                                           type="password"
                                           value={connectApiKey}
                                           onChange={(e) => setConnectApiKey(e.target.value)}
-                                          placeholder={provider.auth.type === 'query-param' ? 'API Key (sent as query param)' : 'sk-... or your API key'}
+                                          placeholder={provider.auth.type === 'query-param' ? 'Paste Google AI Studio / Gemini key...' : 'Paste your API key here...'}
                                           className="form-input"
                                           autoFocus
                                         />
                                       </div>
                                     )}
-                                    {(provider.baseUrl || provider.id === 'custom' || provider.id === 'azure') && (
-                                      <div className="form-field">
-                                        <label htmlFor={`url-${provider.id}`}>
-                                          Base URL{provider.id === 'custom' ? '' : ' (optional)'}
-                                        </label>
-                                        <input
-                                          id={`url-${provider.id}`}
-                                          type="url"
-                                          value={connectBaseUrl}
-                                          onChange={(e) => setConnectBaseUrl(e.target.value)}
-                                          placeholder={provider.baseUrl || 'https://api.example.com/v1'}
-                                          className="form-input"
-                                        />
-                                      </div>
-                                    )}
+
                                     {provider.id === 'azure' && (
                                       <div className="form-field">
-                                        <label htmlFor={`azure-res-${provider.id}`}>Resource / Region Name</label>
+                                        <label htmlFor={`azure-res-${provider.id}`}>Azure Speech Region (e.g. eastus, centralindia)</label>
                                         <input
                                           id={`azure-res-${provider.id}`}
                                           type="text"
                                           value={connectAzureResource}
                                           onChange={(e) => setConnectAzureResource(e.target.value)}
-                                          placeholder="my-resource (or Speech region e.g. eastus)"
+                                          placeholder="eastus"
                                           className="form-input"
                                         />
                                       </div>
                                     )}
-                                    <div className="form-field">
-                                      <label htmlFor={`headers-${provider.id}`}>Custom Headers (JSON)</label>
-                                      <textarea
-                                        id={`headers-${provider.id}`}
-                                        value={connectCustomHeaders}
-                                        onChange={(e) => setConnectCustomHeaders(e.target.value)}
-                                        placeholder='{"Custom-Header": "value"}'
-                                        rows={3}
-                                        className="form-input"
-                                        style={{ fontFamily: 'monospace', fontSize: '0.7rem' }}
-                                      />
-                                    </div>
+
+                                    {provider.id === 'custom' && (
+                                      <div className="form-field">
+                                        <label htmlFor={`url-${provider.id}`}>Custom Endpoint Base URL</label>
+                                        <input
+                                          id={`url-${provider.id}`}
+                                          type="url"
+                                          value={connectBaseUrl}
+                                          onChange={(e) => setConnectBaseUrl(e.target.value)}
+                                          placeholder="https://your-tts-server.com/v1"
+                                          className="form-input"
+                                        />
+                                      </div>
+                                    )}
+
+                                    {provider.id !== 'local' && (
+                                      <button
+                                        type="button"
+                                        className="small-text-button"
+                                        onClick={() => setShowAdvancedConn((v) => !v)}
+                                      >
+                                        {showAdvancedConn ? 'Hide' : 'Show'} advanced URL &amp; headers
+                                      </button>
+                                    )}
+
+                                    {showAdvancedConn && provider.id !== 'local' && (
+                                      <>
+                                        {provider.id !== 'custom' && (
+                                          <div className="form-field">
+                                            <label htmlFor={`url-${provider.id}`}>Custom Base URL override (optional)</label>
+                                            <input
+                                              id={`url-${provider.id}`}
+                                              type="url"
+                                              value={connectBaseUrl}
+                                              onChange={(e) => setConnectBaseUrl(e.target.value)}
+                                              placeholder={provider.baseUrl || 'https://api.example.com/v1'}
+                                              className="form-input"
+                                            />
+                                          </div>
+                                        )}
+                                        <div className="form-field">
+                                          <label htmlFor={`headers-${provider.id}`}>Custom Headers (JSON, optional)</label>
+                                          <textarea
+                                            id={`headers-${provider.id}`}
+                                            value={connectCustomHeaders}
+                                            onChange={(e) => setConnectCustomHeaders(e.target.value)}
+                                            placeholder='{"Custom-Header": "value"}'
+                                            rows={2}
+                                            className="form-input form-textarea-mono"
+                                          />
+                                        </div>
+                                      </>
+                                    )}
+
+                                    {connectError && (
+                                      <div className="connection-error-box">
+                                        <AlertCircle size={15} />
+                                        <div>
+                                          <strong>Verification warning:</strong> {connectError}
+                                          <p>If your browser or endpoint blocks `/models` check, click &ldquo;Save Key Anyway&rdquo; to use it directly in Studio.</p>
+                                        </div>
+                                      </div>
+                                    )}
+
                                     <div className="form-actions">
                                       <button
                                         type="button"
                                         className="button button-ghost"
-                                        onClick={() => setConnectingProvider(null)}
+                                        onClick={() => { setConnectingProvider(null); setConnectError(null) }}
                                       >
                                         Cancel
                                       </button>
+                                      {connectError && (
+                                        <button
+                                          type="button"
+                                          className="button button-ghost"
+                                          onClick={() => void handleSaveConnection(provider.id, true)}
+                                          disabled={savingProvider === provider.id}
+                                        >
+                                          Save Key Anyway
+                                        </button>
+                                      )}
                                       <button
                                         type="button"
                                         className="button button-dark"
-                                        onClick={() => handleSaveConnection(provider.id)}
-                                        disabled={provider.requiresApiKey && !connectApiKey.trim()}
+                                        onClick={() => void handleSaveConnection(provider.id, false)}
+                                        disabled={savingProvider === provider.id || (provider.requiresApiKey && !connectApiKey.trim())}
                                       >
-                                        <Check size={14} /> Save & Test
+                                        {savingProvider === provider.id ? <Loader2 size={14} className="spinner" /> : <Check size={14} />}
+                                        {provider.id === 'local' ? 'Enable Local' : 'Save & Test'}
                                       </button>
                                     </div>
                                   </div>
@@ -703,21 +863,45 @@ export function SettingsPage() {
                               <select
                                 value={active ? `${active.providerId}:${active.modelId}` : ''}
                                 onChange={(e) => {
-                                  const [pid, mid] = e.target.value.split(':')
-                                  if (pid && mid) handleSelectModel(cap, pid, mid)
+                                  const idx = e.target.value.indexOf(':')
+                                  if (idx > 0) {
+                                    handleSelectModel(cap, e.target.value.slice(0, idx), e.target.value.slice(idx + 1))
+                                  }
                                 }}
                                 className="model-select"
                               >
                                 <option value="">Select model...</option>
                                 {providers.map((p) => {
                                   const conn = connections[p.id]
-                                  return conn?.availableModels
-                                    .filter((m: { capabilities: string[] }) => m.capabilities.includes(cap))
-                                    .map(m => (
+                                  const matched = (conn?.availableModels || []).filter((m: { capabilities: string[] }) =>
+                                    m.capabilities.includes(cap),
+                                  )
+                                  if (matched.length > 0) {
+                                    return matched.map((m) => (
                                       <option key={`${p.id}:${m.id}`} value={`${p.id}:${m.id}`}>
                                         {p.name} - {m.name} ({m.id})
                                       </option>
                                     ))
+                                  }
+                                  if (cap === 'voice-cloning') {
+                                    return (
+                                      <option key={`${p.id}:instant`} value={`${p.id}:instant`}>
+                                        {p.name} - Instant Voice Cloning (instant)
+                                      </option>
+                                    )
+                                  }
+                                  if (cap === 'dubbing') {
+                                    return (
+                                      <option key={`${p.id}:dubbing`} value={`${p.id}:dubbing`}>
+                                        {p.name} - Multi-Language Dubbing (dubbing)
+                                      </option>
+                                    )
+                                  }
+                                  return (
+                                    <option key={`${p.id}:default`} value={`${p.id}:default`}>
+                                      {p.name} - Default ({cap})
+                                    </option>
+                                  )
                                 })}
                               </select>
                             )}

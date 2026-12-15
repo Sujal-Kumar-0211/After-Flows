@@ -25,7 +25,20 @@ export function useCustomVoices() {
     [setCustomVoices],
   )
 
-  return { customVoices, setCustomVoices, addCustomVoice, removeCustomVoice, reset }
+  const renameCustomVoice = useCallback(
+    (id: string, name: string) => {
+      setCustomVoices((current) =>
+        current.map((item) =>
+          item.id === id
+            ? { ...item, name, initials: name.slice(0, 2).toUpperCase() }
+            : item,
+        ),
+      )
+    },
+    [setCustomVoices],
+  )
+
+  return { customVoices, setCustomVoices, addCustomVoice, removeCustomVoice, renameCustomVoice, reset }
 }
 
 export function useFavorites() {

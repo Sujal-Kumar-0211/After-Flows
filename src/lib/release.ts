@@ -13,8 +13,8 @@ export function isNativeAndroid(): boolean {
 export function getGitHubRepoFromLocation(): string {
   const configured = import.meta.env.VITE_GITHUB_REPO as string | undefined
   if (configured?.trim()) return configured.trim().replace(/^https?:\/\/github\.com\//, '').replace(/\/$/, '')
-  if (typeof window !== 'undefined') {
-    const { hostname, pathname } = window.location
+  if (typeof window !== 'undefined' && window.location) {
+    const { hostname = '', pathname = '' } = window.location
     if (hostname.endsWith('.github.io')) {
       const owner = hostname.replace(/\.github\.io$/, '')
       const firstSeg = pathname.split('/').filter(Boolean)[0]

@@ -181,11 +181,11 @@ export function LegalPage({ kind }: { kind: LegalKind }) {
                 <div className="legal-block">
                   <h2>Do not impersonate</h2>
                   <p>
-                    Do not use the studio to impersonate a real person, to
-                    misrepresent an AI-generated voice as a human recording, or to
-                    create deceptive, harassing or unlawful audio. Voice design
-                    creates a preset from a description; it does not clone a
-                    person&apos;s voice.
+                    Do not use the studio to impersonate a real person without their
+                    explicit written permission, to misrepresent an AI-generated voice
+                    as an unedited human recording, or to create deceptive, harassing,
+                    or unlawful audio. Only clone voices you own or have permission
+                    to clone.
                   </p>
                 </div>
                 <div className="legal-block">

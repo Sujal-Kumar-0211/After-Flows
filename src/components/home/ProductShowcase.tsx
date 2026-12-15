@@ -90,6 +90,23 @@ export function ProductShowcase() {
 
             <Link
               className="product-card product-card-design"
+              to="/studio?tool=voice-cloning"
+            >
+              <div className="card-icon">
+                <AudioLines size={18} />
+              </div>
+              <div>
+                <span className="card-kicker">Voice cloning</span>
+                <h3>Sample in. Your voice out.</h3>
+                <p>Record or upload a clean sample and synthesize speech with Happy, Sad, Angry, or Whisper tones.</p>
+              </div>
+              <span className="card-link">
+                Clone a voice <ArrowUpRight size={15} />
+              </span>
+            </Link>
+
+            <Link
+              className="product-card product-card-design"
               to="/studio?tool=voice-design"
             >
               <div className="card-icon">

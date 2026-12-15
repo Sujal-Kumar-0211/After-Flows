@@ -10,16 +10,20 @@ export class ProviderError extends Error {
   }
 }
 
-export function getCustomConfig(): { apiKey: string; baseUrl: string; providerId: string } | null {
+export function getCustomConfig(): {
+  apiKey: string
+  baseUrl: string
+  providerId: string
+  customHeaders?: Record<string, string>
+} | null {
   const { connections } = useProviderStore.getState()
-  for (const pid of ['custom', 'local']) {
-    const conn = connections[pid]
-    if (conn?.isConnected && conn.baseUrl?.trim()) {
-      return {
-        apiKey: conn.apiKey?.trim() || '',
-        baseUrl: conn.baseUrl.trim(),
-        providerId: pid,
-      }
+  const conn = connections.custom
+  if (conn && conn.baseUrl?.trim() && conn.baseUrl.trim() !== 'local') {
+    return {
+      apiKey: conn.apiKey?.trim() || '',
+      baseUrl: conn.baseUrl.trim(),
+      providerId: 'custom',
+      customHeaders: conn.customHeaders,
     }
   }
   const { customApi } = useSettingsStore.getState()
@@ -34,6 +38,25 @@ export function hasCustom(): boolean {
   return Boolean(getCustomConfig())
 }
 
+function buildCustomSpeechUrls(baseUrl: string): string[] {
+  const clean = baseUrl.replace(/\/+$/, '')
+  if (/(\/audio\/speech|\/speech|\/tts|\/synthesize|\/generate)$/i.test(clean)) {
+    return [clean]
+  }
+  if (/\/v1$/i.test(clean)) {
+    return [`${clean}/audio/speech`, clean]
+  }
+  return [`${clean}/audio/speech`, `${clean}/v1/audio/speech`, clean]
+}
+
+function buildCustomTranscriptionUrls(baseUrl: string): string[] {
+  const clean = baseUrl.replace(/\/+$/, '')
+  if (/\/audio\/transcriptions$/i.test(clean)) return [clean]
+  if (/\/audio\/speech$/i.test(clean)) return [clean.replace(/\/audio\/speech$/i, '/audio/transcriptions')]
+  if (/\/v1$/i.test(clean)) return [`${clean}/audio/transcriptions`, clean]
+  return [`${clean}/audio/transcriptions`, `${clean}/v1/audio/transcriptions`]
+}
+
 async function customRequest(
   url: string,
   init: RequestInit = {},
@@ -45,14 +68,17 @@ async function customRequest(
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), timeout)
   try {
+    const isFormData = typeof FormData !== 'undefined' && init.body instanceof FormData
+    const headers: Record<string, string> = {
+      ...(config.customHeaders || {}),
+      ...(config.apiKey ? { Authorization: `Bearer ${config.apiKey}` } : {}),
+      ...(!isFormData ? { 'Content-Type': 'application/json' } : {}),
+      ...((init.headers as Record<string, string> | undefined) ?? {}),
+    }
     const response = await fetch(url, {
       ...init,
       signal: controller.signal,
-      headers: {
-        ...(config.apiKey ? { Authorization: `Bearer ${config.apiKey}` } : {}),
-        'Content-Type': 'application/json',
-        ...(init.headers ?? {}),
-      },
+      headers,
     })
     if (!response.ok) {
       const text = await response.text().catch(() => '')
@@ -90,23 +116,39 @@ export async function customTts(
   const config = getCustomConfig()
   if (!config) throw new ProviderError('Configure a Custom endpoint in Settings first.', 401)
 
-  const response = await customRequest(config.baseUrl, {
-    method: 'POST',
-    body: JSON.stringify({
-      text,
-      input: text,
-      voice: options.voice || 'default',
-      model: options.model,
-      speed: options.speed ?? 1,
-      pitch: options.pitch ?? 0,
-      ...(options.emotion && options.emotion !== 'neutral' ? { emotion: options.emotion } : {}),
-    }),
+  const candidates = buildCustomSpeechUrls(config.baseUrl)
+  const payload = JSON.stringify({
+    text,
+    input: text,
+    voice: options.voice || 'default',
+    model: options.model,
+    speed: options.speed ?? 1,
+    pitch: options.pitch ?? 0,
+    ...(options.emotion && options.emotion !== 'neutral' ? { emotion: options.emotion } : {}),
   })
-  recordProviderUsage(config.providerId, {
-    requests: 1,
-    inputTokens: text.length,
-  })
-  return response.blob()
+
+  let lastErr: unknown
+  for (let i = 0; i < candidates.length; i += 1) {
+    try {
+      const response = await customRequest(candidates[i], {
+        method: 'POST',
+        body: payload,
+      })
+      recordProviderUsage(config.providerId, {
+        requests: 1,
+        inputTokens: text.length,
+      })
+      return response.blob()
+    } catch (err) {
+      lastErr = err
+      const status = err instanceof ProviderError ? err.status : 0
+      if (i < candidates.length - 1 && (status === 404 || status === 405)) {
+        continue
+      }
+      throw err
+    }
+  }
+  throw lastErr instanceof Error ? lastErr : new ProviderError('Custom TTS failed.')
 }
 
 export async function customCloneVoice(
@@ -190,9 +232,26 @@ export async function customTranscribe(
   form.append('model', options.model || 'whisper-1')
   if (options.language) form.append('language', options.language)
 
-  const response = await customRequest(config.baseUrl.replace('/audio/speech', '/audio/transcriptions'), {
-    method: 'POST',
-    body: form,
-  })
+  const candidates = buildCustomTranscriptionUrls(config.baseUrl)
+  let response: Response | null = null
+  let lastErr: unknown
+  for (let i = 0; i < candidates.length; i += 1) {
+    try {
+      response = await customRequest(candidates[i], {
+        method: 'POST',
+        body: form,
+      })
+      break
+    } catch (err) {
+      lastErr = err
+      const status = err instanceof ProviderError ? err.status : 0
+      if (i < candidates.length - 1 && (status === 404 || status === 405)) {
+        continue
+      }
+      throw err
+    }
+  }
+  if (!response) throw lastErr instanceof Error ? lastErr : new ProviderError('Custom transcription failed.')
+  recordProviderUsage(config.providerId, { requests: 1 })
   return response.text()
 }

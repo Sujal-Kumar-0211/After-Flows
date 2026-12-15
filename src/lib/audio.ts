@@ -1001,6 +1001,50 @@ export async function localNoiseCleanWav(
   }
 }
 
+export function inferAudioExtension(blobOrMime?: Blob | string | null, fallback = 'wav'): string {
+  const mime = (typeof blobOrMime === 'string' ? blobOrMime : blobOrMime?.type || '').toLowerCase()
+  if (mime.includes('mpeg') || mime.includes('mp3')) return 'mp3'
+  if (mime.includes('wav') || mime.includes('wave')) return 'wav'
+  if (mime.includes('webm')) return 'webm'
+  if (mime.includes('mp4') || mime.includes('m4a') || mime.includes('aac')) return 'm4a'
+  if (mime.includes('ogg') || mime.includes('opus')) return 'ogg'
+  if (mime.includes('flac')) return 'flac'
+  return fallback
+}
+
+export function pickSupportedAudioMimeType(): string | undefined {
+  if (typeof MediaRecorder === 'undefined' || typeof MediaRecorder.isTypeSupported !== 'function') {
+    return undefined
+  }
+  const candidates = [
+    'audio/webm;codecs=opus',
+    'audio/webm',
+    'audio/mp4',
+    'audio/ogg;codecs=opus',
+    'audio/ogg',
+  ]
+  for (const type of candidates) {
+    try {
+      if (MediaRecorder.isTypeSupported(type)) return type
+    } catch {
+      // Ignore MIME probe errors in restricted WebViews
+    }
+  }
+  return undefined
+}
+
+export function createSafeMediaRecorder(stream: MediaStream): MediaRecorder {
+  const mimeType = pickSupportedAudioMimeType()
+  if (mimeType) {
+    try {
+      return new MediaRecorder(stream, { mimeType })
+    } catch {
+      // Fallback to browser default container if constrained MIME fails at instantiation
+    }
+  }
+  return new MediaRecorder(stream)
+}
+
 export function slugify(value: string) {
   return value
     .toLowerCase()

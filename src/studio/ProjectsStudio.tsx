@@ -25,7 +25,7 @@ import { VoiceAvatar } from '@/components/VoiceAvatar'
 import { useToast } from '@/components/ToastProvider'
 import { useCustomVoices } from '@/hooks/useVoices'
 import { voices, type Voice } from '@/data/voices'
-import { concatAudioBlobsToWav, downloadBlob, downloadText, slugify } from '@/lib/audio'
+import { concatAudioBlobsToWav, downloadBlob, downloadText, inferAudioExtension, slugify } from '@/lib/audio'
 import { getCustomEngine, resolveElevenLabsVoiceId } from '@/lib/custom-tts'
 import { defaultSpeechSettings, generateNeuralAudio, isNeuralVoice, speakWithDevice } from '@/lib/tts'
 import { useSettingsStore } from '@/stores/settings'
@@ -628,7 +628,7 @@ export function ProjectsStudio() {
                               value={chapterVoiceId}
                               onChange={(e) => setChapterVoiceId(e.target.value)}
                               className="select"
-                              style={{ minWidth: 200 }}
+                              style={{ flex: '1 1 160px', minWidth: 0, maxWidth: '100%' }}
                             >
                               {allVoices.map((voice) => (
                                 <option key={voice.id} value={voice.id}>{voice.name} ({voice.language})</option>
@@ -748,7 +748,7 @@ export function ProjectsStudio() {
                                 <button
                                   type="button"
                                   className="button button-small button-dark"
-                                  onClick={() => downloadBlob(chapter.audioBlob!, `${slugify(activeProject.name)}-${slugify(chapter.title)}.mp3`)}
+                                  onClick={() => downloadBlob(chapter.audioBlob!, `${slugify(activeProject.name)}-${slugify(chapter.title)}.${inferAudioExtension(chapter.audioBlob, 'mp3')}`)}
                                 >
                                   <Download size={12} /> Download
                                 </button>

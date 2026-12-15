@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import {
   ArrowUpRight,
   ChevronRight,
+  KeyRound,
   Lock,
   Menu,
   Sparkles,
@@ -92,11 +93,45 @@ export function StudioPage() {
             <span className="studio-free-pill">
               <Sparkles size={12} /> Free forever
             </span>
+            <Link className="studio-settings-link" to="/settings">
+              <KeyRound size={14} /> API Keys
+            </Link>
             <Link className="studio-exit-link" to="/">
-              Exit studio <ArrowUpRight size={14} />
+              Exit <ArrowUpRight size={14} />
             </Link>
           </div>
         </header>
+
+        <nav className="studio-quick-bar" aria-label="Quick studio tool switcher">
+          {(
+            [
+              { id: 'tts', label: 'Text to speech' },
+              { id: 'voice-cloning', label: 'Voice cloning' },
+              { id: 'voice-design', label: 'Voice design' },
+              { id: 'voices', label: 'Voices' },
+              { id: 'stt', label: 'Speech to text' },
+              { id: 'sfx', label: 'Sound effects' },
+              { id: 'dubbing', label: 'Dubbing' },
+              { id: 'music', label: 'Music' },
+            ] as const
+          ).map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className={`studio-quick-pill ${activeTool === item.id ? 'is-active' : ''}`.trim()}
+              onClick={() => selectTool(item.id)}
+            >
+              {item.label}
+            </button>
+          ))}
+          <button
+            type="button"
+            className="studio-quick-pill"
+            onClick={() => setSidebarOpen(true)}
+          >
+            All tools...
+          </button>
+        </nav>
 
         <main className="studio-main" key={activeTool}>
           {activeTool === 'tts' && <TextToSpeech />}

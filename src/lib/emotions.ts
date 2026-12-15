@@ -256,6 +256,8 @@ export function applyEmotionToRequest(params: {
     if (!modelId || modelId === 'gpt-4o-mini-tts') {
       instructions = preset.openaiInstruction
     }
+  } else if (providerId === 'google') {
+    instructions = preset.openaiInstruction
   } else if (providerId === 'azure') {
     azureStyle = preset.azureStyle
   }

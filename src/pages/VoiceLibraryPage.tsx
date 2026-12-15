@@ -276,15 +276,20 @@ export function VoiceLibraryPage() {
             <div className="library-design-banner">
               <div className="library-design-icon"><WandSparkles size={22} /></div>
               <div>
-                <h2>Not hearing the one?</h2>
+                <h2>Want your own voice or a custom design?</h2>
                 <p>
-                  Describe the voice you want and After Flows will create three
-                  direction presets you can preview, save and use.
+                  Clone a voice from a clean audio sample with full emotion controls, or
+                  describe a brand-new character voice with Voice Design.
                 </p>
               </div>
-              <Link className="button button-dark" to="/studio?tool=voice-design">
-                Design a voice <ArrowUpRight size={15} />
-              </Link>
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                <Link className="button button-dark" to="/studio?tool=voice-cloning">
+                  Clone a voice <ArrowUpRight size={15} />
+                </Link>
+                <Link className="button button-ghost" to="/studio?tool=voice-design">
+                  Design a voice <ArrowUpRight size={15} />
+                </Link>
+              </div>
             </div>
           )}
         </div>
@@ -298,15 +303,15 @@ export function VoiceLibraryPage() {
           </div>
           <div className="voices-note-copy">
             <p>
-              The instant previews use the text-to-speech voices installed on
-              your device. Their availability and quality depend on your browser
-              and operating system. In the studio, the open neural engine
-              generates downloadable WAV files entirely on your machine.
+              Instant previews use your device speech voices or local WebAssembly neural
+              synthesis. When you connect an API provider (ElevenLabs, OpenAI, Azure,
+              Google Gemini, or a Custom TTS endpoint) in Settings, cloud synthesis runs
+              directly between your browser and that provider.
             </p>
             <p>
-              After Flows does not clone a real person&apos;s voice. Voice design
-              shapes a direction preset from a description. That is a deliberate
-              choice: no impersonation, no scraped voices, no surprise.
+              <strong>Voice Cloning</strong> lives inside Studio under Create &rarr; Voice
+              Cloning and requires a cloning-capable API key (ElevenLabs or Custom Endpoint)
+              plus consent for every voice sample you upload.
             </p>
           </div>
         </div>

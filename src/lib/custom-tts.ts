@@ -18,6 +18,8 @@ import {
 import { openaiTts, hasOpenAI } from '@/lib/openai'
 import { azureTts, hasAzure } from '@/lib/azure'
 import { customTts, hasCustom } from '@/lib/custom'
+import { googleTts, hasGoogle } from '@/lib/google'
+import { getProvider } from '@/lib/providers-registry'
 
 export interface TTSSpeakOptions {
   pronunciationRules?: PronunciationRule[]
@@ -114,51 +116,70 @@ export function getConnectedTTSEngines(): Array<{ providerId: string; name: stri
   if (hasElevenLabs()) list.push({ providerId: 'elevenlabs', name: 'ElevenLabs', supportsCloning: true })
   if (hasOpenAI()) list.push({ providerId: 'openai', name: 'OpenAI', supportsCloning: false })
   if (hasAzure()) list.push({ providerId: 'azure', name: 'Azure Speech', supportsCloning: false })
+  if (hasGoogle()) list.push({ providerId: 'google', name: 'Google Gemini TTS', supportsCloning: false })
   if (hasCustom()) list.push({ providerId: 'custom', name: 'Custom API', supportsCloning: true })
   return list
+}
+
+export function getConnectedNonTtsProviders(): Array<{ id: string; name: string }> {
+  const { connections } = useProviderStore.getState()
+  const ttsIds = new Set(['elevenlabs', 'openai', 'azure', 'google', 'custom', 'local'])
+  return Object.values(connections)
+    .filter((conn) => (conn.isConnected || Boolean(conn.apiKey?.trim())) && !ttsIds.has(conn.providerId))
+    .map((conn) => ({
+      id: conn.providerId,
+      name: getProvider(conn.providerId)?.name || conn.providerId,
+    }))
+}
+
+function defaultModelForTtsProvider(pid: string): string {
+  if (pid === 'elevenlabs') return 'eleven_v3'
+  if (pid === 'openai') return 'gpt-4o-mini-tts'
+  if (pid === 'google') return 'gemini-2.5-flash-preview-tts'
+  if (pid === 'azure') return 'en-US-JennyNeural'
+  return 'default'
+}
+
+function hasTtsCredentials(pid: string): boolean {
+  if (pid === 'elevenlabs') return hasElevenLabs()
+  if (pid === 'openai') return hasOpenAI()
+  if (pid === 'azure') return hasAzure()
+  if (pid === 'google') return hasGoogle()
+  if (pid === 'custom') return hasCustom()
+  return false
 }
 
 function getActiveTTSProvider(providerOverride?: string): { providerId: string; connection: any; modelId: string } | null {
   const state = useProviderStore.getState()
   if (providerOverride) {
     const conn = state.getConnection(providerOverride)
-    if (conn?.isConnected || conn?.apiKey?.trim() || ((providerOverride === 'custom' || providerOverride === 'local') && conn?.baseUrl?.trim())) {
+    if (hasTtsCredentials(providerOverride)) {
       return {
         providerId: providerOverride,
-        connection: conn,
-        modelId:
-          conn.selectedModels?.tts ||
-          (providerOverride === 'elevenlabs'
-            ? 'eleven_v3'
-            : providerOverride === 'openai'
-              ? 'gpt-4o-mini-tts'
-              : 'default'),
+        connection: conn || { selectedModels: {} },
+        modelId: conn?.selectedModels?.tts || defaultModelForTtsProvider(providerOverride),
       }
     }
   }
 
   const activeModel = state.getActiveModel('tts')
-  if (activeModel) {
+  if (activeModel && hasTtsCredentials(activeModel.providerId)) {
     const connection = state.getConnection(activeModel.providerId)
-    if (connection?.isConnected || connection?.apiKey?.trim()) {
-      return {
-        providerId: activeModel.providerId,
-        connection,
-        modelId: activeModel.modelId,
-      }
+    return {
+      providerId: activeModel.providerId,
+      connection: connection || { selectedModels: {} },
+      modelId: activeModel.modelId || defaultModelForTtsProvider(activeModel.providerId),
     }
   }
 
-  // Fallback: check connected TTS providers or settingsStore customApi
-  for (const pid of ['elevenlabs', 'openai', 'azure', 'custom'] as const) {
-    const conn = state.getConnection(pid)
-    if (conn?.isConnected || conn?.apiKey?.trim() || (pid === 'custom' && conn?.baseUrl?.trim())) {
+  // Fallback: check connected/configured TTS providers or settingsStore customApi
+  for (const pid of ['elevenlabs', 'openai', 'azure', 'google', 'custom'] as const) {
+    if (hasTtsCredentials(pid)) {
+      const conn = state.getConnection(pid)
       return {
         providerId: pid,
-        connection: conn,
-        modelId:
-          conn.selectedModels?.tts ||
-          (pid === 'elevenlabs' ? 'eleven_v3' : pid === 'openai' ? 'gpt-4o-mini-tts' : 'default'),
+        connection: conn || { selectedModels: {} },
+        modelId: conn?.selectedModels?.tts || defaultModelForTtsProvider(pid),
       }
     }
   }
@@ -168,9 +189,7 @@ function getActiveTTSProvider(providerOverride?: string): { providerId: string; 
     return {
       providerId: customApi.provider,
       connection: { selectedModels: { tts: customApi.model || '' } },
-      modelId:
-        customApi.model ||
-        (customApi.provider === 'elevenlabs' ? 'eleven_v3' : customApi.provider === 'openai' ? 'gpt-4o-mini-tts' : 'default'),
+      modelId: customApi.model || defaultModelForTtsProvider(customApi.provider),
     }
   }
   return null
@@ -180,13 +199,15 @@ function getActiveTTSProvider(providerOverride?: string): { providerId: string; 
 export function getProviderCapabilities() {
   const state = useProviderStore.getState()
   const connected = state.getConnectedProviders()
+  const engines = getConnectedTTSEngines()
 
   return {
     elevenlabs: hasElevenLabs() || connected.some((c) => c.providerId === 'elevenlabs'),
     openai: hasOpenAI() || connected.some((c) => c.providerId === 'openai'),
     azure: hasAzure() || connected.some((c) => c.providerId === 'azure'),
+    google: hasGoogle() || connected.some((c) => c.providerId === 'google'),
     custom: hasCustom() || connected.some((c) => c.providerId === 'custom'),
-    activeProvider: connected.length > 0 ? connected[0].providerId : hasElevenLabs() ? 'elevenlabs' : null,
+    activeProvider: engines[0]?.providerId || (connected.length > 0 ? connected[0].providerId : null),
   }
 }
 
@@ -358,12 +379,38 @@ export function getCustomEngine(providerOverride?: string): TTSEngine | null {
           }
         : null
 
+    case 'google':
+      return hasGoogle()
+        ? {
+            name: 'Google Gemini TTS',
+            providerId: 'google',
+            available: true,
+            speak: (text, voice, settings, options) => {
+              const chosenModel = options?.modelId || modelId || 'gemini-2.5-flash-preview-tts'
+              const prepared = applyPronunciationRules(text, options?.pronunciationRules, 'alias')
+              const emotional = applyEmotionToRequest({
+                text: prepared,
+                emotionId: options?.emotion,
+                providerId: 'google',
+                modelId: chosenModel,
+                settings,
+                exactFidelity: options?.exactFidelity !== false,
+              })
+              return googleTts(emotional.text, {
+                voice: options?.voiceIdOverride,
+                gender: voice.gender,
+                model: chosenModel,
+                emotionPrompt: emotional.instructions,
+              })
+            },
+          }
+        : null
+
     case 'custom':
-    case 'local':
       return hasCustom()
         ? {
             name: 'Custom API',
-            providerId,
+            providerId: 'custom',
             available: true,
             speak: (text, voice, settings, options) => {
               const prepared = applyPronunciationRules(text, options?.pronunciationRules, 'alias')
@@ -388,4 +435,5 @@ export function getCustomEngine(providerOverride?: string): TTSEngine | null {
 export { elevenLabsTts, getElevenLabsKey, hasElevenLabs } from '@/lib/elevenlabs'
 export { openaiTts, getOpenAIKey, hasOpenAI } from '@/lib/openai'
 export { azureTts, getAzureConfig, hasAzure } from '@/lib/azure'
+export { googleTts, getGoogleKey, hasGoogle } from '@/lib/google'
 export { customTts, hasCustom } from '@/lib/custom'

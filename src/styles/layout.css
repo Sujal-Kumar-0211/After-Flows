@@ -29,7 +29,7 @@
   border-radius: 999px;
   background: var(--lime);
   color: var(--ink);
-  font-size: 0.62rem;
+  font-size: 0.78rem;
   font-weight: 800;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -238,7 +238,7 @@
 .mega-label {
   margin: 0 0 8px 10px;
   color: var(--muted-light);
-  font-size: 0.62rem;
+  font-size: 0.78rem;
   font-weight: 750;
   letter-spacing: 0.13em;
   text-transform: uppercase;
@@ -316,7 +316,7 @@
 .mobile-menu-label {
   margin: 22px 0 8px;
   color: var(--muted-light);
-  font-size: 0.62rem;
+  font-size: 0.78rem;
   font-weight: 750;
   letter-spacing: 0.13em;
   text-transform: uppercase;
@@ -533,7 +533,7 @@
   border: 1px solid rgba(255, 253, 247, 0.14);
   border-radius: 999px;
   color: rgba(255, 253, 247, 0.65);
-  font-size: 0.68rem;
+  font-size: 0.82rem;
 }
 
 .footer-grid {
@@ -552,7 +552,7 @@
   margin-bottom: 8px;
   color: rgba(255, 253, 247, 0.4);
   font-family: var(--sans);
-  font-size: 0.62rem;
+  font-size: 0.78rem;
   font-weight: 750;
   letter-spacing: 0.13em;
   text-transform: uppercase;
@@ -581,7 +581,7 @@
 .footer-kicker {
   margin-bottom: 8px;
   color: var(--lime);
-  font-size: 0.68rem;
+  font-size: 0.82rem;
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -599,7 +599,7 @@
   gap: 10px 28px;
   padding-top: 24px;
   color: rgba(255, 253, 247, 0.38);
-  font-size: 0.66rem;
+  font-size: 0.82rem;
 }
 
 /* ---------- Legal hero badge ---------- */

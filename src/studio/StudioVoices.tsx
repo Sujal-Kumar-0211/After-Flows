@@ -387,7 +387,7 @@ export function StudioVoices() {
             <input
               type="text"
               className="config-input"
-              style={{ flex: 1, minWidth: 220 }}
+              style={{ flex: '1 1 170px', minWidth: 0 }}
               value={newCollectionName}
               onChange={(e) => setNewCollectionName(e.target.value)}
               placeholder="New playlist / collection name (e.g., Documentary Hosts)…"
@@ -532,7 +532,7 @@ export function StudioVoices() {
                 {voiceCollections.length > 0 && (
                   <select
                     className="select"
-                    style={{ fontSize: '0.7rem', padding: '2px 6px' }}
+                    style={{ fontSize: '0.82rem', padding: '6px 10px', minHeight: 36 }}
                     value=""
                     onChange={(e) => {
                       if (!e.target.value) return

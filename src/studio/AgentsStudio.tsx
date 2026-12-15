@@ -22,7 +22,7 @@ import { useSpeechRecognition } from '@/hooks/useSpeechRecognition'
 import { voices } from '@/data/voices'
 import { defaultSpeechSettings, speakWithDevice, stopSpeaking } from '@/lib/tts'
 import { chatCompletion, useProviderStore } from '@/lib/provider-manager'
-import { getCustomEngine } from '@/lib/custom-tts'
+import { getCustomEngine, resolveElevenLabsVoiceId } from '@/lib/custom-tts'
 import {
   createConvAiAgent,
   hasElevenLabs,
@@ -97,6 +97,13 @@ export function AgentsStudio() {
     stop: stopMic,
     reset: resetMic,
   } = useSpeechRecognition()
+
+  useEffect(() => {
+    return () => {
+      stopSpeaking()
+      audioRef.current?.pause()
+    }
+  }, [])
 
   useEffect(() => {
     const raw = localStorage.getItem(AGENTS_STORAGE_KEY)
@@ -215,7 +222,7 @@ export function AgentsStudio() {
         name: activeAgent.name,
         systemPrompt: `${activeAgent.systemPrompt}\n\n${activeAgent.knowledgeBase}`,
         firstMessage: activeAgent.firstMessage,
-        voiceId: '21m00Tcm4TlvDq8ikWAM',
+        voiceId: resolveElevenLabsVoiceId(activeVoice),
       })
       const list = await listConvAiAgents()
       setCloudAgents(list.agents || [])

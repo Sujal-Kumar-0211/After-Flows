@@ -52,7 +52,7 @@ import {
   type NeuralProgress,
   type SpeechSettings,
 } from '@/lib/tts'
-import { getConnectedTTSEngines, getCustomEngine, resolveElevenLabsVoiceId } from '@/lib/custom-tts'
+import { getConnectedNonTtsProviders, getConnectedTTSEngines, getCustomEngine, resolveElevenLabsVoiceId } from '@/lib/custom-tts'
 import {
   createPronunciationDictionaryFromRules,
   elevenLabsTtsWebSocket,
@@ -62,7 +62,7 @@ import {
   type ElevenVoice,
   type TimestampedWord,
 } from '@/lib/elevenlabs'
-import { concatAudioBlobsToWav, downloadBlob, downloadText, slugify, wordsToSrt, wordsToVtt } from '@/lib/audio'
+import { concatAudioBlobsToWav, downloadBlob, downloadText, inferAudioExtension, slugify, wordsToSrt, wordsToVtt } from '@/lib/audio'
 
 const starterText =
   'In a world that moves fast, the most powerful thing you can do is slow down and listen. Every idea deserves a voice — and every voice deserves to be heard.'
@@ -101,6 +101,11 @@ const OPENAI_MODELS = [
   { id: 'gpt-4o-mini-tts', label: 'GPT-4o Mini TTS (Emotion Instructions Supported)' },
   { id: 'tts-1-hd', label: 'TTS-1 HD (High Definition)' },
   { id: 'tts-1', label: 'TTS-1 (Low Latency)' },
+]
+
+const GOOGLE_MODELS = [
+  { id: 'gemini-2.5-flash-preview-tts', label: 'Gemini 2.5 Flash TTS (Expressive Audio)' },
+  { id: 'gemini-2.5-pro-preview-tts', label: 'Gemini 2.5 Pro TTS (Studio Quality)' },
 ]
 
 export function TextToSpeech() {
@@ -157,7 +162,9 @@ export function TextToSpeech() {
   )
   const [batchTakes, setBatchTakes] = useState<BatchTake[]>([])
 
-  const [engine, setEngine] = useState<'device' | 'neural' | 'custom'>('custom')
+  const [engine, setEngine] = useState<'device' | 'neural' | 'custom'>(() =>
+    getConnectedTTSEngines().length > 0 ? 'custom' : 'neural',
+  )
   const [providerOverride, setProviderOverride] = useState('')
   const [cloudModel, setCloudModel] = useState('eleven_v3')
   const [deliveryMode, setDeliveryMode] = useState<'standard' | 'stream' | 'websocket' | 'timestamps'>('standard')
@@ -188,6 +195,11 @@ export function TextToSpeech() {
     return getConnectedTTSEngines()
   }, [connections])
 
+  const connectedNonTtsProviders = useMemo(() => {
+    void connections
+    return getConnectedNonTtsProviders()
+  }, [connections])
+
   const customEngine = useMemo(() => {
     void connections
     void activeModelSelections
@@ -195,12 +207,20 @@ export function TextToSpeech() {
   }, [connections, activeModelSelections, providerOverride])
   const elevenActive = hasElevenLabs()
 
+  useEffect(() => {
+    if (connectedTtsEngines.length > 0 && !customEngine?.available && providerOverride) {
+      setProviderOverride('')
+    }
+  }, [connectedTtsEngines.length, customEngine?.available, providerOverride])
+
   const activeCloudModel =
-    customEngine?.providerId === 'openai' && cloudModel.startsWith('eleven_')
+    customEngine?.providerId === 'openai' && !cloudModel.startsWith('gpt-') && !cloudModel.startsWith('tts-')
       ? 'gpt-4o-mini-tts'
-      : customEngine?.providerId === 'elevenlabs' && !cloudModel.startsWith('eleven_')
-        ? 'eleven_v3'
-        : cloudModel
+      : customEngine?.providerId === 'google' && !cloudModel.startsWith('gemini-')
+        ? 'gemini-2.5-flash-preview-tts'
+        : customEngine?.providerId === 'elevenlabs' && !cloudModel.startsWith('eleven_')
+          ? 'eleven_v3'
+          : cloudModel
 
   const activeVoice =
     allVoices.find((voice) => voice.id === voiceId) ?? allVoices[0]
@@ -647,7 +667,7 @@ export function TextToSpeech() {
 
         const url = URL.createObjectURL(blob)
         const duration = estimateSpeechDuration(text, settings.speed)
-        const ext = outputFormat.startsWith('pcm') ? 'wav' : 'mp3'
+        const ext = inferAudioExtension(blob, outputFormat.startsWith('pcm') ? 'wav' : 'mp3') === 'wav' ? 'wav' : 'mp3'
         setNewResult({ url, blob, duration, ext, words, ttfbMs })
         addHistory({
           tool: 'tts',
@@ -738,13 +758,23 @@ export function TextToSpeech() {
         description="Generate high-fidelity expressive speech and cloned voices directly through your connected API providers."
         badge={
           <span className="studio-badge">
-            <Sparkles size={12} /> {customEngine?.available ? `${customEngine.name} API` : 'API Required'}
+            <Sparkles size={12} />{' '}
+            {engine === 'custom'
+              ? customEngine?.available
+                ? `${customEngine.name} API`
+                : 'API Needed'
+              : engine === 'neural'
+                ? 'Free Neural WAV'
+                : 'Device Speech'}
           </span>
         }
         actions={
           <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+            <Link className="studio-text-action" to="/studio?tool=voice-cloning">
+              Clone a voice <ArrowUpRight size={14} />
+            </Link>
             <Link className="studio-text-action" to="/settings">
-              Configure API <ArrowUpRight size={14} />
+              API Keys <ArrowUpRight size={14} />
             </Link>
             <Link className="studio-text-action" to="/voices">
               Browse voices <ArrowUpRight size={14} />
@@ -756,14 +786,27 @@ export function TextToSpeech() {
       {engine === 'custom' && !customEngine?.available && (
         <div className="api-required-banner">
           <div>
-            <strong>Connect an API Provider to Generate Voices via API</strong>
+            <strong>
+              {connectedNonTtsProviders.length > 0
+                ? `${connectedNonTtsProviders.map((p) => p.name).join(', ')} is Chat LLM only — connect a Voice API or use free local speech`
+                : 'No Cloud Voice API connected yet — try free Neural WAV right now or add an API key'}
+            </strong>
             <p>
-              Add an ElevenLabs, OpenAI, Azure, or Custom TTS endpoint in Settings so every generation runs through your API provider.
+              Voice synthesis via Cloud API supports ElevenLabs, OpenAI, Google Gemini, Azure Speech, or a Custom TTS endpoint in Settings.
             </p>
           </div>
-          <Link to="/settings" className="button button-dark button-small">
-            Connect API Provider <ArrowUpRight size={14} />
-          </Link>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className="button button-ghost button-small"
+              onClick={() => setEngine(neuralAvailable ? 'neural' : 'device')}
+            >
+              Use Free {neuralAvailable ? 'Neural WAV' : 'Device Speech'}
+            </button>
+            <Link to="/settings" className="button button-dark button-small">
+              Connect Voice API <ArrowUpRight size={14} />
+            </Link>
+          </div>
         </div>
       )}
 
@@ -1003,6 +1046,14 @@ export function TextToSpeech() {
               )}
             </button>
           </div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <Link className="small-text-button" to="/studio?tool=voice-cloning">
+              <Sparkles size={13} /> Clone your own voice
+            </Link>
+            <Link className="small-text-button" to="/studio?tool=voice-design">
+              Design a voice <ArrowUpRight size={12} />
+            </Link>
+          </div>
 
           <div className="engine-field">
             <span className="field-label">Engine</span>
@@ -1115,6 +1166,17 @@ export function TextToSpeech() {
                   <span className="field-label">OpenAI TTS Model</span>
                   <select className="select" value={activeCloudModel} onChange={(e) => setCloudModel(e.target.value)}>
                     {OPENAI_MODELS.map((m) => (
+                      <option key={m.id} value={m.id}>{m.label}</option>
+                    ))}
+                  </select>
+                </label>
+              )}
+
+              {customEngine.providerId === 'google' && (
+                <label className="field-block">
+                  <span className="field-label">Google Gemini TTS Model</span>
+                  <select className="select" value={activeCloudModel} onChange={(e) => setCloudModel(e.target.value)}>
+                    {GOOGLE_MODELS.map((m) => (
                       <option key={m.id} value={m.id}>{m.label}</option>
                     ))}
                   </select>
@@ -1359,7 +1421,7 @@ export function TextToSpeech() {
                   <button
                     type="button"
                     className="button button-small button-dark"
-                    onClick={() => downloadBlob(take.blob, `after-flows-batch-${idx + 1}.wav`)}
+                    onClick={() => downloadBlob(take.blob, `after-flows-batch-${idx + 1}.${inferAudioExtension(take.blob, 'wav')}`)}
                   >
                     <Download size={12} /> Download
                   </button>

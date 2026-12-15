@@ -3,7 +3,7 @@
 
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import type { Provider as ProviderType, ModelInfo } from './providers-registry'
+import type { Provider as ProviderType, ModelInfo, Capability } from './providers-registry'
 import { getProvider, PROVIDERS as ALL_PROVIDERS } from './providers-registry'
 
 export interface ProviderConnection {
@@ -35,7 +35,7 @@ export interface ProviderState {
   activeModelSelections: Record<string, string>; // capability -> "providerId:modelId"
 
   // Actions
-  connectProvider: (providerId: string, apiKey: string, baseUrl?: string, customHeaders?: Record<string, string>) => Promise<{ success: boolean; error?: string }>;
+  connectProvider: (providerId: string, apiKey: string, baseUrl?: string, customHeaders?: Record<string, string>, options?: { skipVerification?: boolean }) => Promise<{ success: boolean; error?: string }>;
   disconnectProvider: (providerId: string) => void;
   testConnection: (providerId: string) => Promise<{ success: boolean; models?: ModelInfo[]; error?: string }>;
   fetchModels: (providerId: string) => Promise<ModelInfo[]>;
@@ -79,14 +79,79 @@ function createDefaultConnection(providerId: string): ProviderConnection {
   };
 }
 
+function getBuiltInProviderModels(providerId: string): ModelInfo[] {
+  if (providerId === 'local') {
+    return [
+      { id: 'kokoro-82m', name: 'Kokoro 82M (Offline Neural WAV)', provider: 'local', capabilities: ['tts'], contextWindow: 520, maxOutput: 4096 },
+      { id: 'browser-speech', name: 'Device Speech Synthesis (Free)', provider: 'local', capabilities: ['tts'], contextWindow: 5000, maxOutput: 4096 },
+      { id: 'web-speech', name: 'Browser Speech Recognition', provider: 'local', capabilities: ['stt'], contextWindow: 8192, maxOutput: 4096 },
+    ];
+  }
+  if (providerId === 'elevenlabs') {
+    return [
+      { id: 'eleven_v3', name: 'Eleven v3 (Expressive + Audio Tags)', provider: 'elevenlabs', capabilities: ['tts'], contextWindow: 5000, maxOutput: 4096 },
+      { id: 'eleven_multilingual_v2', name: 'Eleven Multilingual v2', provider: 'elevenlabs', capabilities: ['tts'], contextWindow: 10000, maxOutput: 4096 },
+      { id: 'eleven_flash_v2_5', name: 'Eleven Flash v2.5 (Low Latency)', provider: 'elevenlabs', capabilities: ['tts'], contextWindow: 40000, maxOutput: 4096 },
+      { id: 'eleven_turbo_v2_5', name: 'Eleven Turbo v2.5', provider: 'elevenlabs', capabilities: ['tts'], contextWindow: 40000, maxOutput: 4096 },
+      { id: 'scribe_v1', name: 'Scribe v1 (Speech-to-Text)', provider: 'elevenlabs', capabilities: ['stt'], contextWindow: 120000, maxOutput: 4096 },
+    ];
+  }
+  if (providerId === 'openai') {
+    return [
+      { id: 'gpt-4o-mini-tts', name: 'GPT-4o Mini TTS (Instructable)', provider: 'openai', capabilities: ['tts'], contextWindow: 4096, maxOutput: 4096 },
+      { id: 'tts-1-hd', name: 'OpenAI TTS-1 HD', provider: 'openai', capabilities: ['tts'], contextWindow: 4096, maxOutput: 4096 },
+      { id: 'tts-1', name: 'OpenAI TTS-1', provider: 'openai', capabilities: ['tts'], contextWindow: 4096, maxOutput: 4096 },
+      { id: 'whisper-1', name: 'Whisper v1 (Speech-to-Text)', provider: 'openai', capabilities: ['stt'], contextWindow: 25000, maxOutput: 4096 },
+    ];
+  }
+  if (providerId === 'google') {
+    return [
+      { id: 'gemini-2.5-flash-preview-tts', name: 'Gemini 2.5 Flash TTS (Native Audio)', provider: 'google', capabilities: ['tts'], contextWindow: 32000, maxOutput: 8192 },
+    ];
+  }
+  if (providerId === 'azure') {
+    return [
+      { id: 'en-US-JennyNeural', name: 'Jenny Neural (en-US)', provider: 'azure', capabilities: ['tts'], contextWindow: 10000, maxOutput: 4096 },
+      { id: 'en-US-AriaNeural', name: 'Aria Neural (en-US)', provider: 'azure', capabilities: ['tts'], contextWindow: 10000, maxOutput: 4096 },
+      { id: 'en-US-GuyNeural', name: 'Guy Neural (en-US)', provider: 'azure', capabilities: ['tts'], contextWindow: 10000, maxOutput: 4096 },
+      { id: 'hi-IN-SwaraNeural', name: 'Swara Neural (hi-IN)', provider: 'azure', capabilities: ['tts'], contextWindow: 10000, maxOutput: 4096 },
+    ];
+  }
+  if (providerId === 'custom') {
+    return [
+      { id: 'custom-tts', name: 'Custom TTS / Cloning Endpoint', provider: 'custom', capabilities: ['tts', 'stt', 'voice-cloning', 'chat'], contextWindow: 8192, maxOutput: 4096 },
+      { id: 'whisper-1', name: 'Custom Whisper STT', provider: 'custom', capabilities: ['stt'], contextWindow: 25000, maxOutput: 4096 },
+    ];
+  }
+  const provider = getProvider(providerId);
+  if (!provider) return [];
+  const caps = provider.capabilities.map((c) => c.type);
+  return [
+    { id: `${providerId}-default`, name: `${provider.name} Default`, provider: providerId, capabilities: caps, contextWindow: 32768, maxOutput: 4096 },
+  ];
+}
+
+function mergeBuiltInModels(providerId: string, fetched: ModelInfo[]): ModelInfo[] {
+  const extras = getBuiltInProviderModels(providerId);
+  if (extras.length === 0) return fetched;
+  const existingIds = new Set(fetched.map((m) => m.id));
+  const merged = [...fetched];
+  for (const extra of extras) {
+    if (!existingIds.has(extra.id)) {
+      merged.push(extra);
+    }
+  }
+  return merged;
+}
+
 export const useProviderStore = create<ProviderState>()(
   persist(
     (set, get) => ({
       connections: {},
       activeProviderId: null,
-      activeModelSelections: { ...DEFAULT_MODELS },
+      activeModelSelections: {},
 
-      connectProvider: async (providerId, apiKey, baseUrl, customHeaders) => {
+      connectProvider: async (providerId, apiKey, baseUrl, customHeaders, options) => {
         const provider = getProvider(providerId);
         if (!provider) return { success: false, error: 'Unknown provider' };
 
@@ -98,12 +163,57 @@ export const useProviderStore = create<ProviderState>()(
               ...(state.connections[providerId] || createDefaultConnection(providerId)),
               providerId,
               apiKey,
-              baseUrl: baseUrl || provider.baseUrl,
+              baseUrl: baseUrl !== undefined ? baseUrl : provider.baseUrl,
               customHeaders: customHeaders || {},
               isConnected: false,
             },
           },
         }));
+
+        if (options?.skipVerification) {
+          const fallbackModels = getBuiltInProviderModels(providerId);
+          set((state) => {
+            const nextSelectedModels =
+              fallbackModels.length > 0
+                ? selectDefaultModels(fallbackModels, state.connections[providerId]?.selectedModels || {})
+                : {};
+            const nextActiveSelections = { ...state.activeModelSelections };
+            const assignIfUnconnected = (cap: string, modelId?: string) => {
+              if (!modelId) return;
+              const current = nextActiveSelections[cap];
+              const currentPid = current?.split(':')[0];
+              if (!currentPid || !state.connections[currentPid]?.isConnected) {
+                nextActiveSelections[cap] = `${providerId}:${modelId}`;
+              }
+            };
+            assignIfUnconnected('chat', nextSelectedModels.chat);
+            assignIfUnconnected('tts', nextSelectedModels.tts);
+            assignIfUnconnected('stt', nextSelectedModels.stt);
+            assignIfUnconnected('embeddings', nextSelectedModels.embeddings);
+            assignIfUnconnected('images', nextSelectedModels.images);
+            if (providerId === 'elevenlabs' || providerId === 'custom') {
+              assignIfUnconnected('voice-cloning', 'instant');
+            }
+            if (providerId === 'elevenlabs') {
+              assignIfUnconnected('dubbing', 'dubbing');
+            }
+            return {
+              connections: {
+                ...state.connections,
+                [providerId]: {
+                  ...state.connections[providerId]!,
+                  isConnected: true,
+                  availableModels: fallbackModels,
+                  selectedModels: nextSelectedModels,
+                  lastTested: new Date().toISOString(),
+                  error: undefined,
+                },
+              },
+              activeModelSelections: nextActiveSelections,
+            };
+          });
+          return { success: true };
+        }
 
         // Test connection
         const result = await get().testConnection(providerId);
@@ -149,29 +259,52 @@ export const useProviderStore = create<ProviderState>()(
 
         try {
           let models: ModelInfo[] = [];
-          try {
-            models = await fetchProviderModels(provider, connection);
-          } catch (fetchErr) {
-            // Custom self-hosted TTS servers often omit /models; accept custom URLs if auth didn't fail (401/403)
-            const msg = fetchErr instanceof Error ? fetchErr.message : '';
-            if (providerId === 'azure') {
-              const region = connection.customHeaders?.['x-azure-region'] || 'eastus';
-              const speechModels = await fetchAzureSpeechVoices(region, connection.apiKey);
-              if (speechModels) {
-                models = speechModels;
+          if (providerId === 'local') {
+            models = getBuiltInProviderModels('local');
+          } else if (providerId === 'azure') {
+            const region = connection.customHeaders?.['x-azure-region']?.trim() || 'eastus';
+            const hasAzureOpenAiUrl = Boolean(connection.baseUrl?.includes('.openai.azure.com'));
+            let azureErr: unknown = null;
+            if (hasAzureOpenAiUrl) {
+              try {
+                models = await fetchProviderModels(provider, connection);
+              } catch (err) {
+                azureErr = err;
+              }
+            }
+            const speechRes = await fetchAzureSpeechVoices(region, connection.apiKey);
+            if (speechRes.models) {
+              models = mergeBuiltInModels('azure', [...speechRes.models, ...models]);
+            } else if (models.length === 0) {
+              if (speechRes.status === 401 || speechRes.status === 403) {
+                throw new Error(`Azure rejected API key (${speechRes.status}). Check key & region "${region}".`);
+              }
+              throw azureErr instanceof Error ? azureErr : new Error(speechRes.error || 'Azure connection failed');
+            }
+          } else {
+            try {
+              models = await fetchProviderModels(provider, connection);
+              if (providerId === 'elevenlabs' || providerId === 'openai' || providerId === 'google') {
+                models = mergeBuiltInModels(providerId, models);
+              }
+            } catch (fetchErr) {
+              const msg = fetchErr instanceof Error ? fetchErr.message : '';
+              if (providerId === 'elevenlabs' && (msg.includes('HTTP 401') || msg.includes('HTTP 403')) && msg.toLowerCase().includes('permission')) {
+                const voicesOk = await verifyElevenLabsVoicesEndpoint(connection.apiKey);
+                if (voicesOk) {
+                  models = getBuiltInProviderModels('elevenlabs');
+                } else {
+                  throw fetchErr;
+                }
+              } else if (
+                providerId === 'custom' &&
+                connection.baseUrl?.trim() &&
+                (msg.includes('HTTP 404') || msg.includes('HTTP 405') || msg.includes('HTTP 501'))
+              ) {
+                models = getBuiltInProviderModels('custom');
               } else {
                 throw fetchErr;
               }
-            } else if (
-              (providerId === 'custom' || providerId === 'local') &&
-              connection.baseUrl?.trim() &&
-              (msg.includes('HTTP 404') || msg.includes('HTTP 405'))
-            ) {
-              models = [
-                { id: 'custom-tts', name: 'Custom TTS / Cloning Endpoint', provider: providerId, capabilities: ['tts', 'stt', 'voice-cloning', 'chat'], contextWindow: 8192, maxOutput: 4096 },
-              ];
-            } else {
-              throw fetchErr;
             }
           }
 
@@ -244,7 +377,19 @@ export const useProviderStore = create<ProviderState>()(
         if (!provider || !connection || (provider.requiresApiKey && !connection.apiKey)) {
           throw new Error('Provider not configured');
         }
-        const models = await fetchProviderModels(provider, connection);
+        let models: ModelInfo[];
+        if (providerId === 'local') {
+          models = getBuiltInProviderModels('local');
+        } else if (providerId === 'azure' && !connection.baseUrl?.includes('.openai.azure.com')) {
+          const region = connection.customHeaders?.['x-azure-region']?.trim() || 'eastus';
+          const res = await fetchAzureSpeechVoices(region, connection.apiKey);
+          models = res.models ? mergeBuiltInModels('azure', res.models) : getBuiltInProviderModels('azure');
+        } else {
+          models = await fetchProviderModels(provider, connection);
+          if (providerId === 'elevenlabs' || providerId === 'openai' || providerId === 'google') {
+            models = mergeBuiltInModels(providerId, models);
+          }
+        }
         set((state) => ({
           connections: {
             ...state.connections,
@@ -258,28 +403,41 @@ export const useProviderStore = create<ProviderState>()(
       },
 
       selectModel: (capability, providerId, modelId) => {
-        set((state) => ({
-          activeModelSelections: {
-            ...state.activeModelSelections,
-            [capability]: `${providerId}:${modelId}`,
-          },
-          connections: {
-            ...state.connections,
-            [providerId]: {
-              ...state.connections[providerId]!,
-              selectedModels: {
-                ...state.connections[providerId]!.selectedModels,
-                [capability]: modelId,
-              },
+        set((state) => {
+          const existing = state.connections[providerId];
+          return {
+            activeModelSelections: {
+              ...state.activeModelSelections,
+              [capability]: `${providerId}:${modelId}`,
             },
-          },
-        }));
+            connections: existing
+              ? {
+                  ...state.connections,
+                  [providerId]: {
+                    ...existing,
+                    selectedModels: {
+                      ...existing.selectedModels,
+                      [capability]: modelId,
+                    },
+                  },
+                }
+              : state.connections,
+          };
+        });
       },
 
       getActiveModel: (capability) => {
         const selection = get().activeModelSelections[capability];
         if (!selection) return null;
-        const [providerId, modelId] = selection.split(':');
+        const idx = selection.indexOf(':');
+        if (idx <= 0) return null;
+        const providerId = selection.slice(0, idx);
+        const modelId = selection.slice(idx + 1);
+        const conn = get().connections[providerId];
+        if (!conn) return null;
+        if (!conn.isConnected && !conn.apiKey?.trim() && !(providerId === 'custom' && conn.baseUrl?.trim())) {
+          return null;
+        }
         return { providerId, modelId };
       },
 
@@ -334,8 +492,8 @@ export const useProviderStore = create<ProviderState>()(
             id,
             {
               ...conn,
-              apiKey: conn.apiKey, // Store encrypted in production
-              availableModels: [], // Don't persist models, refetch on load
+              apiKey: conn.apiKey, // Store locally in browser persistence
+              availableModels: (conn.availableModels || []).slice(0, 100),
             },
           ])
         ),
@@ -350,7 +508,26 @@ export const useProviderStore = create<ProviderState>()(
 // HELPER FUNCTIONS
 // ============================================================
 
-async function fetchAzureSpeechVoices(region: string, apiKey: string): Promise<ModelInfo[] | null> {
+async function verifyElevenLabsVoicesEndpoint(apiKey: string): Promise<boolean> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 12000);
+  try {
+    const response = await fetch('https://api.elevenlabs.io/v1/voices', {
+      headers: { 'xi-api-key': apiKey },
+      signal: controller.signal,
+    });
+    return response.ok;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+async function fetchAzureSpeechVoices(
+  region: string,
+  apiKey: string,
+): Promise<{ models?: ModelInfo[]; status?: number; error?: string }> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 12000);
   try {
@@ -358,27 +535,35 @@ async function fetchAzureSpeechVoices(region: string, apiKey: string): Promise<M
       headers: { 'Ocp-Apim-Subscription-Key': apiKey },
       signal: controller.signal,
     });
-    if (!response.ok) return null;
+    if (!response.ok) {
+      return { status: response.status, error: `Azure Speech HTTP ${response.status}` };
+    }
     const voices = (await response.json()) as Array<{ ShortName?: string; DisplayName?: string; Locale?: string }>;
-    if (!Array.isArray(voices)) return null;
-    return voices.slice(0, 60).map((v) => ({
-      id: v.ShortName || 'en-US-JennyNeural',
-      name: `${v.DisplayName || v.ShortName || 'Azure Neural'} (${v.Locale || 'multi'})`,
-      provider: 'azure',
-      capabilities: ['tts'],
-      contextWindow: 10000,
-      maxOutput: 4096,
-    }));
-  } catch {
-    return null;
+    if (!Array.isArray(voices)) {
+      return { error: 'Unexpected Azure voices response' };
+    }
+    return {
+      status: response.status,
+      models: voices.slice(0, 60).map((v) => ({
+        id: v.ShortName || 'en-US-JennyNeural',
+        name: `${v.DisplayName || v.ShortName || 'Azure Neural'} (${v.Locale || 'multi'})`,
+        provider: 'azure',
+        capabilities: ['tts'],
+        contextWindow: 10000,
+        maxOutput: 4096,
+      })),
+    };
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : 'Azure Speech request failed' };
   } finally {
     clearTimeout(timeout);
   }
 }
 
 async function fetchProviderModels(provider: ProviderType, connection: ProviderConnection): Promise<ModelInfo[]> {
-  const baseUrl = connection.baseUrl || provider.baseUrl;
-  const url = `${baseUrl}${provider.modelsEndpoint}`;
+  const rawBaseUrl = (connection.baseUrl || provider.baseUrl).replace(/\/+$/, '');
+  const endpoint = provider.modelsEndpoint || '';
+  const url = endpoint ? `${rawBaseUrl}${endpoint}` : rawBaseUrl;
 
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
@@ -387,10 +572,10 @@ async function fetchProviderModels(provider: ProviderType, connection: ProviderC
   // Add auth
   switch (provider.auth.type) {
     case 'bearer':
-      headers['Authorization'] = `Bearer ${connection.apiKey}`;
+      if (connection.apiKey) headers['Authorization'] = `Bearer ${connection.apiKey}`;
       break;
     case 'api-key-header':
-      headers[provider.auth.headerName || 'X-API-Key'] = connection.apiKey;
+      if (connection.apiKey) headers[provider.auth.headerName || 'X-API-Key'] = connection.apiKey;
       break;
     case 'query-param':
       // Handled in URL
@@ -445,15 +630,16 @@ function normalizeModels(providerId: string, data: any): ModelInfo[] {
   } else if (data.data && Array.isArray(data.data)) {
     models = data.data; // OpenAI format
   } else if (data.models && Array.isArray(data.models)) {
-    models = data.models; // Anthropic format
+    models = data.models; // Anthropic / Google Gemini format
   } else if (data.object === 'list' && Array.isArray(data.data)) {
     models = data.data;
   }
 
   return models
     .map((m) => {
-      const id = m.id || m.model_id || m.model || m.name || '';
-      if (!id) return null;
+      const rawId = m.id || m.model_id || m.model || m.name || '';
+      if (!rawId) return null;
+      const id = providerId === 'google' ? String(rawId).replace(/^models\//, '') : String(rawId);
 
       // Determine capabilities from provider and model metadata
       let capabilities = provider.capabilities.map((c) => c.type);
@@ -464,6 +650,14 @@ function normalizeModels(providerId: string, data: any): ModelInfo[] {
         if (m.can_do_voice_conversion) caps.push('speech-to-speech');
         if (lowerId.includes('scribe')) caps.push('stt');
         if (caps.length > 0) capabilities = caps;
+      } else if (providerId === 'google') {
+        const caps: Capability['type'][] = [];
+        const methods: string[] = Array.isArray(m.supportedGenerationMethods) ? m.supportedGenerationMethods : [];
+        if (methods.includes('embedContent') || lowerId.includes('embedding')) caps.push('embeddings');
+        if (lowerId.includes('tts')) caps.push('tts');
+        if (lowerId.includes('imagen')) caps.push('images');
+        if (methods.includes('generateContent') || !caps.length) caps.push('chat');
+        capabilities = caps;
       } else if (providerId === 'openai' || providerId === 'custom' || providerId === 'azure') {
         const extra = new Set(capabilities);
         if (lowerId.includes('tts') || lowerId.includes('speech') || lowerId.includes('kokoro') || lowerId.includes('xtts')) {
@@ -477,11 +671,11 @@ function normalizeModels(providerId: string, data: any): ModelInfo[] {
 
       return {
         id,
-        name: m.name || m.id || m.model_id || id,
+        name: m.displayName || m.name || m.id || m.model_id || id,
         provider: providerId,
         capabilities,
-        contextWindow: m.context_window || m.contextWindow || m.max_tokens || m.maxTokens || m.max_characters_request_free_user || 4096,
-        maxOutput: m.max_output_tokens || m.maxOutputTokens || 4096,
+        contextWindow: m.inputTokenLimit || m.context_window || m.contextWindow || m.max_tokens || m.maxTokens || m.max_characters_request_free_user || 4096,
+        maxOutput: m.outputTokenLimit || m.max_output_tokens || m.maxOutputTokens || 4096,
         pricing: m.pricing ? {
           inputPer1k: m.pricing.input || m.pricing.prompt || 0,
           outputPer1k: m.pricing.output || m.pricing.completion || 0,
@@ -503,15 +697,27 @@ function selectDefaultModels(models: ModelInfo[], currentSelections: Record<stri
     if (chatModel) selections.chat = chatModel.id;
   }
 
-  // TTS models
+  // TTS models — prefer dedicated TTS models over general chat models
   if (!selections.tts) {
-    const ttsModel = models.find(m => m.capabilities.includes('tts') && !m.deprecated);
+    const dedicatedTts = models.find(
+      (m) =>
+        m.capabilities.includes('tts') &&
+        !m.deprecated &&
+        /tts|eleven|speech|neural|kokoro|xtts|custom/i.test(m.id),
+    );
+    const ttsModel = dedicatedTts || models.find(m => m.capabilities.includes('tts') && !m.deprecated);
     if (ttsModel) selections.tts = ttsModel.id;
   }
 
   // STT models
   if (!selections.stt) {
-    const sttModel = models.find(m => m.capabilities.includes('stt') && !m.deprecated);
+    const dedicatedStt = models.find(
+      (m) =>
+        m.capabilities.includes('stt') &&
+        !m.deprecated &&
+        /whisper|scribe|transcribe|stt|recognition|custom/i.test(m.id),
+    );
+    const sttModel = dedicatedStt || models.find(m => m.capabilities.includes('stt') && !m.deprecated);
     if (sttModel) selections.stt = sttModel.id;
   }
 
@@ -721,7 +927,15 @@ export async function textToSpeech(text: string, options: { providerId?: string;
   const modelSelection = state.activeModelSelections.tts || DEFAULT_MODELS.tts;
   const [, modelId] = modelSelection.split(':');
 
-  const baseUrl = connection.baseUrl || provider.baseUrl;
+  if (activeProvider === 'google') {
+    const { googleTts } = await import('./google');
+    return googleTts(text, {
+      voice: ttsOptions.voice,
+      model: ttsOptions.model || modelId,
+    });
+  }
+
+  const baseUrl = (connection.baseUrl || provider.baseUrl).replace(/\/+$/, '');
   const voice = ttsOptions.voice || 'default';
 
   // Provider-specific TTS endpoints
