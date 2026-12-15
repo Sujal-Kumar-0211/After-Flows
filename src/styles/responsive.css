@@ -623,7 +623,8 @@
   }
 
   .header-inner .logo {
-    margin-left: -6px;
+    margin-left: 2px;
+    gap: 7px;
   }
 
   .mobile-menu-button {
