@@ -575,7 +575,7 @@ export function DubbingStudio() {
                       (job.target_languages || [displayLang]).map((langCode) => {
                         const lang = TARGET_LANGUAGES.find((l) => l.code === langCode)
                         return (
-                          <div key={langCode} style={{ display: 'flex', gap: 6 }}>
+                          <div key={langCode} style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                             <button
                               type="button"
                               className="button button-small button-dark"
@@ -632,9 +632,9 @@ export function DubbingStudio() {
 
             {editingJobId && (
               <div style={{ marginTop: 14, padding: 12, border: '1px solid var(--line)', borderRadius: 10, display: 'grid', gap: 8 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
                   <strong>Dubbing Transcript Editor ({editingLang})</strong>
-                  <div style={{ display: 'flex', gap: 6 }}>
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                     <button type="button" className="button button-small button-dark" onClick={() => void saveAndRedubTranscript()} disabled={savingTranscript}>
                       <Check size={12} /> {savingTranscript ? 'Re-dubbing…' : 'Save & Re-dub'}
                     </button>

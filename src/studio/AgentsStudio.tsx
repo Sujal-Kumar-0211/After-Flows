@@ -254,7 +254,7 @@ export function AgentsStudio() {
           </span>
         }
         actions={
-          <div style={{ display: 'flex', gap: 8 }}>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <button
               type="button"
               className="button button-small button-ghost"
@@ -294,6 +294,7 @@ export function AgentsStudio() {
             </div>
             <select
               className="select"
+              style={{ width: 'auto', minWidth: 0, maxWidth: '100%', flex: '1 1 160px' }}
               value={activeAgent.id}
               onChange={(e) => {
                 const found = agents.find((a) => a.id === e.target.value)
@@ -377,7 +378,7 @@ export function AgentsStudio() {
             <textarea
               rows={2}
               className="config-input"
-              style={{ fontFamily: 'monospace', fontSize: '0.75rem' }}
+              style={{ fontFamily: 'monospace', fontSize: '0.82rem' }}
               value={activeAgent.toolsJson}
               onChange={(e) => updateActiveAgent({ toolsJson: e.target.value })}
             />
@@ -465,7 +466,7 @@ export function AgentsStudio() {
                   maxWidth: '88%',
                 }}
               >
-                <div style={{ fontSize: '0.7rem', opacity: 0.7, marginBottom: 4 }}>
+                <div style={{ fontSize: '0.8rem', opacity: 0.72, marginBottom: 4 }}>
                   {m.role === 'user' ? 'You' : activeAgent.name}{m.latencyMs ? ` · ${m.latencyMs}ms` : ''}
                 </div>
                 <p style={{ margin: 0 }}>{m.text}</p>
@@ -479,12 +480,12 @@ export function AgentsStudio() {
               e.preventDefault()
               void sendMessage()
             }}
-            style={{ display: 'flex', gap: 8 }}
+            style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}
           >
             <input
               type="text"
               className="config-input"
-              style={{ flex: 1 }}
+              style={{ flex: '1 1 160px', minWidth: 0 }}
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder="Talk or type to your agent…"

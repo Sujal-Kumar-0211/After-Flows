@@ -239,8 +239,8 @@ export function WorkflowsStudio() {
           <div style={{ display: 'grid', gap: 10 }}>
             {tracks.map((t) => (
               <div key={t.id} style={{ padding: 12, border: '1px solid var(--line)', borderRadius: 10, display: 'grid', gap: 8 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                  <div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <div style={{ minWidth: 0, flex: '1 1 180px', overflowWrap: 'anywhere' }}>
                     <span className="rule-pill" style={{ marginRight: 8 }}>{t.kind.toUpperCase()}</span>
                     <strong>{t.label}</strong>
                   </div>

@@ -383,6 +383,12 @@ export function SpeechToSpeechStudio({ initialMode = 'speech-to-speech' }: { ini
             )}
           </button>
 
+          {tool === 'speech-to-speech' && !elevenAvailable && (
+            <p className="field-help" style={{ marginTop: 8 }}>
+              Connect ElevenLabs in Settings to run Speech-to-Speech, or switch to Audio Isolation for free local cleanup.
+            </p>
+          )}
+
           {result && (
             <div className="result-preview">
               <AudioPlayer src={result.url} title="Result" onEnded={() => {}} />

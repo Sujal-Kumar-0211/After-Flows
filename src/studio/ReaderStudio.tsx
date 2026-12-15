@@ -284,9 +284,9 @@ export function ReaderStudio() {
           </div>
           <VoicePicker voices={allVoices} value={voiceId} onChange={setVoiceId} label="Default Narration Voice" />
 
-          <div style={{ padding: 16, borderRadius: 12, background: embedBg, color: embedTextColor, border: '1px solid var(--line)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
-            <div>
-              <div style={{ fontSize: '0.75rem', opacity: 0.7 }}>{embedAuthor}</div>
+          <div style={{ padding: 16, borderRadius: 12, background: embedBg, color: embedTextColor, border: '1px solid var(--line)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
+            <div style={{ minWidth: 0, flex: '1 1 180px' }}>
+              <div style={{ fontSize: '0.82rem', opacity: 0.75 }}>{embedAuthor}</div>
               <strong>{embedTitle}</strong>
             </div>
             <button type="button" className="button button-small button-dark" onClick={() => void readFromSentence(0)}>

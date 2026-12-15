@@ -887,10 +887,11 @@ export function TextToSpeech() {
             <div style={{ display: 'grid', gap: 10 }}>
               {dialogueTurns.map((turn, idx) => (
                 <div key={turn.id} style={{ display: 'grid', gap: 6, padding: 10, border: '1px solid var(--line)', borderRadius: 10 }}>
-                  <div style={{ display: 'flex', gap: 8, alignItems: 'center', justifyContent: 'space-between' }}>
+                  <div style={{ display: 'flex', gap: 8, alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}>
                     <span className="panel-subtle">Speaker {idx + 1}</span>
                     <select
                       className="select"
+                      style={{ flex: '1 1 160px', minWidth: 0 }}
                       value={turn.voiceId}
                       onChange={(e) =>
                         setDialogueTurns((prev) => prev.map((t) => (t.id === turn.id ? { ...t, voiceId: e.target.value } : t)))
