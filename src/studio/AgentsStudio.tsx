@@ -21,7 +21,7 @@ import { useCustomVoices } from '@/hooks/useVoices'
 import { useSpeechRecognition } from '@/hooks/useSpeechRecognition'
 import { voices } from '@/data/voices'
 import { defaultSpeechSettings, speakWithDevice, stopSpeaking } from '@/lib/tts'
-import { chatCompletion, useProviderStore } from '@/lib/provider-manager'
+import { chatCompletion, getProvider, useProviderStore } from '@/lib/provider-manager'
 import { getCustomEngine, resolveElevenLabsVoiceId } from '@/lib/custom-tts'
 import {
   createConvAiAgent,
@@ -69,7 +69,12 @@ export function AgentsStudio() {
   const connections = useProviderStore((s) => s.connections)
   const activeChatModel = useProviderStore((s) => s.activeModelSelections.chat)
   const hasChatProvider = useMemo(
-    () => Object.values(connections).some((c) => c.isConnected),
+    () =>
+      Object.values(connections).some(
+        (c) =>
+          (c.isConnected || Boolean(c.apiKey?.trim())) &&
+          Boolean(getProvider(c.providerId)?.capabilities.some((cap) => cap.type === 'chat')),
+      ),
     [connections],
   )
   const elevenAvailable = useMemo(() => hasElevenLabs(), [connections])
@@ -173,8 +178,9 @@ export function AgentsStudio() {
       let reply = ''
       if (hasChatProvider) {
         const systemContent = `${activeAgent.systemPrompt}\n\nKnowledge Base:\n${activeAgent.knowledgeBase}\n\nDeclared Client Tools:\n${activeAgent.toolsJson}`
+        const selectedChatModel = activeChatModel?.split(':')[1]
         const res = await chatCompletion({
-          model: activeChatModel?.split(':')[1] || 'gpt-4o-mini',
+          ...(selectedChatModel ? { model: selectedChatModel } : {}),
           temperature: activeAgent.temperature,
           messages: [
             { role: 'system', content: systemContent },

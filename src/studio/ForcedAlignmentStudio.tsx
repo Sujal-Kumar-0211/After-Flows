@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlignLeft,
   Download,
@@ -38,6 +38,12 @@ export function ForcedAlignmentStudio() {
   const [aligning, setAligning] = useState(false)
   const [modeUsed, setModeUsed] = useState<'elevenlabs' | 'local' | null>(null)
   const audioRef = useRef<HTMLAudioElement | null>(null)
+
+  useEffect(() => {
+    return () => {
+      if (audioUrl) URL.revokeObjectURL(audioUrl)
+    }
+  }, [audioUrl])
 
   const handleFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]

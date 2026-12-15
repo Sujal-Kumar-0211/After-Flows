@@ -185,6 +185,7 @@ export function TextToSpeech() {
   const [copied, setCopied] = useState(false)
   const [showAudioTags, setShowAudioTags] = useState(false)
   const resultUrlRef = useRef<string | null>(null)
+  const batchUrlsRef = useRef<string[]>([])
   const previewAudioRef = useRef<HTMLAudioElement | null>(null)
   const { supported } = useSystemVoices()
   const { addHistory, history } = useHistory()
@@ -266,6 +267,8 @@ export function TextToSpeech() {
         URL.revokeObjectURL(resultUrlRef.current)
         resultUrlRef.current = null
       }
+      for (const u of batchUrlsRef.current) URL.revokeObjectURL(u)
+      batchUrlsRef.current = []
     }
   }, [])
 
@@ -483,6 +486,8 @@ export function TextToSpeech() {
       return
     }
     setGenerating(true)
+    for (const u of batchUrlsRef.current) URL.revokeObjectURL(u)
+    batchUrlsRef.current = []
     setBatchTakes([])
     setStatus(`Batch generating ${lines.length} clips…`)
     const takes: BatchTake[] = []
@@ -506,11 +511,13 @@ export function TextToSpeech() {
         } else {
           throw new Error('Batch file export requires a connected API provider (Settings) or Neural WAV voice.')
         }
+        const url = URL.createObjectURL(blob)
+        batchUrlsRef.current.push(url)
         takes.push({
           id: `batch_${Date.now()}_${i}`,
           text: line,
           blob,
-          url: URL.createObjectURL(blob),
+          url,
         })
       }
       setBatchTakes(takes)

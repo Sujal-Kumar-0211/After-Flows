@@ -749,7 +749,7 @@ export interface ChatMessage {
 }
 
 export interface ChatCompletionOptions {
-  model: string;
+  model?: string;
   messages: ChatMessage[];
   temperature?: number;
   maxTokens?: number;
@@ -878,15 +878,116 @@ export function recordProviderUsage(
 export async function chatCompletion(options: ChatCompletionOptions & { providerId?: string }): Promise<any> {
   const { providerId, model: requestedModel, ...chatOptions } = options;
   const state = useProviderStore.getState();
-  const activeProvider = providerId || state.getActiveModel('chat')?.providerId;
+  const activeChatSel = state.getActiveModel('chat');
+  const fallbackChatConn = Object.values(state.connections).find(
+    (c) =>
+      (c.isConnected || Boolean(c.apiKey?.trim())) &&
+      getProvider(c.providerId)?.capabilities.some((cap) => cap.type === 'chat'),
+  );
+  const activeProvider = providerId || activeChatSel?.providerId || fallbackChatConn?.providerId;
 
   if (!activeProvider) {
     throw new Error('No active chat provider. Configure one in Settings.');
   }
 
+  const conn = state.connections[activeProvider];
   const modelSelection = state.activeModelSelections.chat || DEFAULT_MODELS.chat;
-  const [, defaultModelId] = modelSelection.split(':');
+  const [selProvider, selModelId] = modelSelection.split(':');
+  const defaultModelId =
+    conn?.selectedModels?.chat ||
+    (selProvider === activeProvider ? selModelId : '') ||
+    (activeProvider === 'google'
+      ? 'gemini-2.5-flash'
+      : activeProvider === 'anthropic'
+        ? 'claude-3-5-sonnet-20241022'
+        : 'gpt-4o-mini');
   const modelId = requestedModel || defaultModelId;
+
+  if (activeProvider === 'google') {
+    const cleanModel = modelId.replace(/^models\//, '');
+    const sysText = chatOptions.messages
+      .filter((m) => m.role === 'system')
+      .map((m) => (typeof m.content === 'string' ? m.content : ''))
+      .filter(Boolean)
+      .join('\n');
+    const contents = chatOptions.messages
+      .filter((m) => m.role !== 'system')
+      .map((m) => ({
+        role: m.role === 'assistant' ? 'model' : 'user',
+        parts: [{ text: typeof m.content === 'string' ? m.content : JSON.stringify(m.content) }],
+      }));
+    const result = await makeProviderRequest<any>({
+      providerId: 'google',
+      capability: 'chat',
+      endpoint: `/models/${encodeURIComponent(cleanModel)}:generateContent`,
+      body: {
+        ...(sysText ? { systemInstruction: { parts: [{ text: sysText }] } } : {}),
+        contents: contents.length > 0 ? contents : [{ role: 'user', parts: [{ text: 'Hello' }] }],
+        ...(chatOptions.temperature !== undefined || chatOptions.maxTokens !== undefined
+          ? {
+              generationConfig: {
+                ...(chatOptions.temperature !== undefined ? { temperature: chatOptions.temperature } : {}),
+                ...(chatOptions.maxTokens !== undefined ? { maxOutputTokens: chatOptions.maxTokens } : {}),
+              },
+            }
+          : {}),
+      },
+    });
+    const text =
+      result?.candidates?.[0]?.content?.parts
+        ?.map((p: { text?: string }) => p.text || '')
+        .join('') || '';
+    recordProviderUsage('google', { requests: 1 });
+    return {
+      choices: [{ message: { role: 'assistant', content: text } }],
+      usage: {
+        prompt_tokens: result?.usageMetadata?.promptTokenCount || 0,
+        completion_tokens: result?.usageMetadata?.candidatesTokenCount || 0,
+      },
+    };
+  }
+
+  if (activeProvider === 'anthropic') {
+    const sysText = chatOptions.messages
+      .filter((m) => m.role === 'system')
+      .map((m) => (typeof m.content === 'string' ? m.content : ''))
+      .filter(Boolean)
+      .join('\n');
+    const msgs = chatOptions.messages
+      .filter((m) => m.role !== 'system')
+      .map((m) => ({
+        role: m.role === 'assistant' ? 'assistant' : 'user',
+        content: typeof m.content === 'string' ? m.content : JSON.stringify(m.content),
+      }));
+    const result = await makeProviderRequest<any>({
+      providerId: 'anthropic',
+      capability: 'chat',
+      endpoint: '/messages',
+      body: {
+        model: modelId,
+        max_tokens: chatOptions.maxTokens || 1024,
+        ...(sysText ? { system: sysText } : {}),
+        messages: msgs.length > 0 ? msgs : [{ role: 'user', content: 'Hello' }],
+        ...(chatOptions.temperature !== undefined ? { temperature: chatOptions.temperature } : {}),
+      },
+    });
+    const text =
+      Array.isArray(result?.content)
+        ? result.content.map((c: { text?: string }) => c.text || '').join('')
+        : '';
+    recordProviderUsage('anthropic', {
+      requests: 1,
+      inputTokens: result?.usage?.input_tokens || 0,
+      outputTokens: result?.usage?.output_tokens || 0,
+    });
+    return {
+      choices: [{ message: { role: 'assistant', content: text } }],
+      usage: {
+        prompt_tokens: result?.usage?.input_tokens || 0,
+        completion_tokens: result?.usage?.output_tokens || 0,
+      },
+    };
+  }
 
   const result = await makeProviderRequest({
     providerId: activeProvider,
