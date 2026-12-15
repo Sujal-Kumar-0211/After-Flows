@@ -15,7 +15,7 @@ import {
 } from 'lucide-react'
 import { PageHero } from '@/components/PageHero'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
-import { getApkDownloadUrl, isNativeAndroid } from '@/lib/release'
+import { APP_VERSION, getApkDownloadUrl, isNativeAndroid } from '@/lib/release'
 
 const principles = [
   {
@@ -78,7 +78,7 @@ export function AboutPage() {
             target="_blank"
             rel="noreferrer"
           >
-            <Download size={15} /> Download Android APK
+            <Download size={15} /> Download APK ({APP_VERSION})
           </a>
         )}
         <Link className="button button-ghost" to="/license">

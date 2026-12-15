@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import {
   ArrowUpRight,
   Check,
@@ -730,7 +731,7 @@ export function VoiceDesign() {
         <span>No voice cloning</span>
         <span>No recording upload</span>
         <span className="studio-bottom-note-link">
-          Use a designed voice in <a href="/studio?tool=tts">Text to speech</a>{' '}
+          Use a designed voice in <Link to="/studio?tool=tts">Text to speech</Link>{' '}
           <ArrowUpRight size={12} />
         </span>
       </div>

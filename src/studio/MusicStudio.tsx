@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import {
   ArrowUpRight,
   Clapperboard,
@@ -475,7 +476,7 @@ export function MusicStudio() {
         <span>No samples</span>
         <span>Original by construction</span>
         <span className="studio-bottom-note-link">
-          Need an effect? <a href="/studio?tool=sfx">Open the SFX lab</a>{' '}
+          Need an effect? <Link to="/studio?tool=sfx">Open the SFX lab</Link>{' '}
           <ArrowUpRight size={12} />
         </span>
       </div>

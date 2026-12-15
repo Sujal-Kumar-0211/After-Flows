@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { ArrowUpRight, Download, Heart, Scale } from 'lucide-react'
 import { Logo } from '@/components/Logo'
-import { getApkDownloadUrl, isNativeAndroid } from '@/lib/release'
+import { APP_VERSION, getApkDownloadUrl, isNativeAndroid } from '@/lib/release'
 
 const footerColumns = [
   {
@@ -90,7 +90,7 @@ export function Footer() {
                 rel="noreferrer"
                 style={{ borderColor: 'rgba(255,253,247,0.28)', color: 'var(--white)' }}
               >
-                <Download size={15} /> Download Android APK
+                <Download size={15} /> Download APK ({APP_VERSION})
               </a>
             )}
             <Link className="button button-light" to="/studio">

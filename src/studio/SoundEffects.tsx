@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import {
   Activity,
   ArrowUpRight,
@@ -417,7 +418,7 @@ export function SoundEffects() {
         <span>Royalty-free by construction</span>
         <span>WAV export</span>
         <span className="studio-bottom-note-link">
-          Need music? <a href="/studio?tool=music">Open the music lab</a>{' '}
+          Need music? <Link to="/studio?tool=music">Open the music lab</Link>{' '}
           <ArrowUpRight size={12} />
         </span>
       </div>

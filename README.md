@@ -1,42 +1,44 @@
-# After Flows
+<p align="center">
+  <img src="AfterFlows.png" width="96" alt="After Flows Logo" />
+</p>
 
-**After Flows** is an open-source AI Voice Studio for API-powered Text-to-Speech, Emotional Voice Cloning, Voice Design, Speech-to-Speech, Dubbing, Sound Effects, Music, and Speech-to-Text — available on both **Web** and **Android**.
+<h1 align="center">After Flows (v1.0)</h1>
+
+<p align="center">
+  API-powered AI Voice Studio for Text-to-Speech, Emotional Voice Cloning, Voice Design, Dubbing, Sound Effects & Music — on Web and Android.
+</p>
 
 ---
 
 ## Live Links
 
-- **Website (GitHub Pages):** https://sujal-kumar-0211.github.io/After-Flows/
-- **Android App (Download APK):** https://github.com/Sujal-Kumar-0211/After-Flows/releases/latest/download/after-flows-debug.apk
-- **Repository:** https://github.com/Sujal-Kumar-0211/After-Flows
+- **Use on Website:** https://sujal-kumar-0211.github.io/After-Flows/
+- **Download Android APK (v1.0):** https://github.com/Sujal-Kumar-0211/After-Flows/releases/latest/download/after-flows.apk
+- **Releases Page:** https://github.com/Sujal-Kumar-0211/After-Flows/releases
+
+---
+
+## How to Download & Use
+
+### Android App (v1.0)
+1. Tap **Download Android APK (v1.0)**: [`after-flows.apk`](https://github.com/Sujal-Kumar-0211/After-Flows/releases/latest/download/after-flows.apk)
+2. Open the downloaded `.apk` file on your phone (allow *Install unknown apps* if prompted).
+3. Launch **After Flows**, open **Settings → API Providers**, connect your API key (e.g. ElevenLabs or OpenAI), and start generating or cloning voices.
+
+### Website
+1. Open https://sujal-kumar-0211.github.io/After-Flows/
+2. Connect your API key in **Settings** (`ElevenLabs`, `OpenAI`, `Azure`, `Custom API`, or 20+ AI providers).
+3. Use **Voice Cloning** (supports **Happy, Cry, Sad, Angry, Whisper, Excited, Calm, Dramatic** & more) or **Text to Speech**.
 
 ---
 
 ## Key Features
 
-- **API-First Voice Generation:** Works directly with your connected API keys (**ElevenLabs**, **OpenAI** `gpt-4o-mini-tts` / `tts-1-hd`, **Azure Speech**, and **Custom Endpoints**) with deterministic seed & lossless PCM/WAV or 192kbps MP3 export.
-- **Emotional Voice Cloning:** Clone voices via ElevenLabs (`/v1/voices/add` & PVC) or custom endpoints with multi-emotion support (**Natural, Happy, Cry, Sad, Angry, Excited, Whisper, Laughing, Scared, Calm, Dramatic, Surprised**) and exact voice-match fidelity.
-- **Full Audio Studio:** Voice Design & Remix, Speech-to-Speech, Audio Isolation, AI Sound Effects, AI Music, Multi-language Dubbing, Scribe v2 / Whisper Transcription, Agents, Workflows & Reader.
-- **25+ AI Providers (BYOK):** Your API keys and voice profiles remain in your browser/app storage with zero middleman servers.
+- **Emotional Voice Cloning:** Clone voices with ElevenLabs (`/v1/voices/add` & PVC) or custom endpoints and generate speech with 12 emotion presets (**Happy, Cry, Sad, Angry, Excited, Whisper, Laughing, Scared, Calm, Dramatic, Surprised, Natural**).
+- **100% Exact Model Output:** Uses your chosen model (`eleven_v3`, `eleven_multilingual_v2`, `gpt-4o-mini-tts`, etc.) with high similarity lock, deterministic `seed`, and lossless PCM/WAV or 192kbps MP3 download.
+- **Full Studio:** Voice Design, Speech-to-Speech, Audio Isolation, SFX, Music, Dubbing, Scribe v2 / Whisper STT, Agents, Workflows & Reader.
 
 ---
-
-## How to Use
-
-1. Open the website or install the Android APK.
-2. Go to **Settings → API Providers** and connect your API key (e.g., ElevenLabs or OpenAI).
-3. Open **Studio** to clone voices with emotions or generate studio speech.
-
----
-
-## Local Build
-
-```bash
-npm install
-npm run dev       # Local dev server
-npm run build     # Production web build (dist/)
-npm run lint      # Lint check
-```
 
 ## License
 

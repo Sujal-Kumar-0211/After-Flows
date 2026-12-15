@@ -12,6 +12,7 @@ dist
 dist-ssr
 *.local
 attachments/
+after-flows.apk
 after-flows-debug.apk
 
 # Android build outputs

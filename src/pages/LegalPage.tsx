@@ -105,7 +105,7 @@ export function LegalPage({ kind }: { kind: LegalKind }) {
                 <div className="license-block">
                   <div className="license-block-head">
                     <span>LICENSE</span>
-                    <a href="/LICENSE" download>Download <ArrowUpRight size={13} /></a>
+                    <a href={`${import.meta.env.BASE_URL}LICENSE`} download>Download <ArrowUpRight size={13} /></a>
                   </div>
                   <pre><code>{licenseText}</code></pre>
                 </div>

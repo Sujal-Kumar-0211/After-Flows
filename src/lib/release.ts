@@ -1,4 +1,5 @@
 const DEFAULT_GITHUB_REPO = 'Sujal-Kumar-0211/After-Flows'
+export const APP_VERSION = 'v1.0'
 
 export function isNativeAndroid(): boolean {
   if (typeof window === 'undefined') return false
@@ -27,5 +28,5 @@ export function getApkDownloadUrl(): string {
   const explicit = import.meta.env.VITE_APK_URL as string | undefined
   if (explicit?.trim()) return explicit.trim()
   const repo = getGitHubRepoFromLocation()
-  return `https://github.com/${repo}/releases/latest/download/after-flows-debug.apk`
+  return `https://github.com/${repo}/releases/latest/download/after-flows.apk`
 }

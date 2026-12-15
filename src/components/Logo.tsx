@@ -9,7 +9,7 @@ type LogoProps = {
 export function LogoMark({ className = '' }: { className?: string }) {
   return (
     <img
-      src="/AfterFlows.png"
+      src={`${import.meta.env.BASE_URL}AfterFlows.png`}
       alt="After Flows logo"
       className={`logo-mark ${className}`.trim()}
       width="40"
