@@ -1,0 +1,46 @@
+{
+  "name": "after-flows",
+  "private": true,
+  "version": "1.0.0",
+  "description": "After Flows — a free, open-source, local-first voice studio for speech, sound and transcription.",
+  "license": "MIT",
+  "author": "After Flows contributors",
+  "type": "module",
+  "keywords": [
+    "text-to-speech",
+    "voice",
+    "audio",
+    "open-source",
+    "local-first",
+    "react",
+    "vite"
+  ],
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "lint": "oxlint",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.6.3",
+    "@capacitor/cli": "^8.6.3",
+    "@capacitor/core": "^8.6.3",
+    "@fontsource-variable/manrope": "^5.3.0",
+    "@fontsource-variable/newsreader": "^5.3.0",
+    "kokoro-js": "^1.2.1",
+    "lucide-react": "^1.84.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.7",
+    "zustand": "^5.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "oxlint": "^1.94.0",
+    "typescript": "~7.0.2",
+    "vite": "^8.4.0"
+  }
+}

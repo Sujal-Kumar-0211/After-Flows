@@ -1,0 +1,21 @@
+{
+  "name": "After Flows — Open Voice Studio",
+  "short_name": "After Flows",
+  "description": "Open-source AI voice studio for emotional voice cloning, API-powered speech synthesis, dubbing, SFX and music.",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#f4f2ea",
+  "theme_color": "#f4f2ea",
+  "icons": [
+    {
+      "src": "./favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "./AfterFlows.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

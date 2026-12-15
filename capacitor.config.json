@@ -1,0 +1,8 @@
+{
+  "appId": "com.afterflows.app",
+  "appName": "After Flows",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  }
+}
