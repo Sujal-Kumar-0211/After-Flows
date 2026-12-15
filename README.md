@@ -6,9 +6,9 @@
 
 ## Live Links
 
-- **Website (GitHub Pages):** https://sujal-kumar-710.github.io/After-Flows/
-- **Android App (Download APK):** https://github.com/Sujal-Kumar-710/After-Flows/releases/latest/download/after-flows-debug.apk
-- **Repository:** https://github.com/Sujal-Kumar-710/After-Flows
+- **Website (GitHub Pages):** https://sujal-kumar-0211.github.io/After-Flows/
+- **Android App (Download APK):** https://github.com/Sujal-Kumar-0211/After-Flows/releases/latest/download/after-flows-debug.apk
+- **Repository:** https://github.com/Sujal-Kumar-0211/After-Flows
 
 ---
 
